@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
 import {
   Target, Compass, Rocket, Layers3, ChevronRight, Lock, Activity,
   Sparkles, ArrowUpRight, CheckCircle2, Clock, Zap, TrendingUp,
@@ -76,6 +77,20 @@ const agentList = [
 
 export default function HomePage() {
   const [activeOpp, setActiveOpp] = useState(0);
+  const { data: dashboard, isLoading } = useQuery({
+    queryKey: ["dashboard"],
+    queryFn: async () => {
+      const res = await fetch("/api/dashboard");
+      if (!res.ok) throw new Error("Failed to load dashboard");
+      return res.json();
+    },
+    staleTime: 2 * 60 * 1000,
+  });
+
+  const opportunities = dashboard?.opportunities || [];
+  const frontierScore = dashboard?.frontierScore || 68;
+  const currentRole = dashboard?.currentRole || "Product builder";
+  const activeSprintName = dashboard?.activeSprintName || "7-day MVP";
 
   return (
     <motion.div variants={stagger.container} initial="hidden" animate="show" className="space-y-6">
@@ -165,7 +180,7 @@ export default function HomePage() {
         {[
           {
             label: "Current role",
-            value: "Product builder",
+            value: currentRole,
             note: "Systems, tools & execution",
             icon: Layers3,
             color: "text-violet-400",
@@ -173,7 +188,7 @@ export default function HomePage() {
           },
           {
             label: "Frontier score",
-            value: "68 / 100",
+            value: `${frontierScore} / 100`,
             note: "High adjacency to AI builder & founder paths",
             icon: Compass,
             color: "text-cyan-400",
@@ -181,7 +196,7 @@ export default function HomePage() {
           },
           {
             label: "Active sprint",
-            value: "7-day MVP",
+            value: activeSprintName,
             note: "1 project · 3 outputs this week",
             icon: Rocket,
             color: "text-emerald-400",
@@ -215,7 +230,7 @@ export default function HomePage() {
             <TrendingUp className="h-5 w-5 text-slate-600" />
           </div>
           <div className="space-y-3">
-            {opportunityData.map((item, idx) => (
+            {opportunities.map((item: any, idx: number) => (
               <motion.div
                 key={item.title}
                 data-testid={`opportunity-card-${idx}`}
