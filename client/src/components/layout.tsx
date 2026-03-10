@@ -1,0 +1,206 @@
+import { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Home, Compass, Sparkles, Users, Lightbulb, Rocket, ChevronRight,
+  Zap, Activity, Menu, X
+} from "lucide-react";
+
+type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
+
+interface LayoutProps {
+  page: Page;
+  setPage: (page: Page) => void;
+  children: React.ReactNode;
+}
+
+const navItems = [
+  { key: "home" as Page, label: "Command Center", icon: Home, color: "text-violet-400" },
+  { key: "frontier" as Page, label: "Frontier Map", icon: Compass, color: "text-cyan-400" },
+  { key: "agents" as Page, label: "My Agent Team", icon: Users, color: "text-fuchsia-400" },
+  { key: "ideas" as Page, label: "Ideas", icon: Lightbulb, color: "text-amber-400" },
+  { key: "projects" as Page, label: "Projects", icon: Rocket, color: "text-emerald-400" },
+  { key: "onboarding" as Page, label: "Onboarding", icon: Sparkles, color: "text-rose-400" },
+];
+
+function ParticleField() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      {Array.from({ length: 20 }).map((_, i) => (
+        <motion.div
+          key={i}
+          className="absolute h-0.5 w-0.5 rounded-full bg-white/30"
+          style={{
+            left: `${Math.random() * 100}%`,
+            top: `${Math.random() * 100}%`,
+          }}
+          animate={{
+            opacity: [0, 1, 0],
+            scale: [0, 1.5, 0],
+          }}
+          transition={{
+            duration: 3 + Math.random() * 4,
+            repeat: Infinity,
+            delay: Math.random() * 5,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export default function Layout({ page, setPage, children }: LayoutProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [page]);
+
+  return (
+    <div className="relative flex min-h-screen overflow-hidden bg-[#020510] text-white" style={{ fontFamily: "'Space Grotesk', 'Inter', sans-serif" }}>
+      {/* Ambient background glow */}
+      <div className="pointer-events-none fixed inset-0 z-0">
+        <div className="absolute -top-32 -left-32 h-96 w-96 rounded-full bg-violet-600/20 blur-[120px]" />
+        <div className="absolute top-1/2 -right-32 h-80 w-80 rounded-full bg-cyan-500/15 blur-[120px]" />
+        <div className="absolute -bottom-20 left-1/3 h-72 w-72 rounded-full bg-fuchsia-600/10 blur-[100px]" />
+        {/* Grid */}
+        <div
+          className="absolute inset-0 opacity-[0.04]"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgba(255,255,255,1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,1) 1px, transparent 1px)",
+            backgroundSize: "48px 48px",
+          }}
+        />
+      </div>
+
+      {/* Mobile menu button */}
+      <button
+        onClick={() => setMobileOpen(!mobileOpen)}
+        className="fixed right-4 top-4 z-50 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black/50 backdrop-blur-xl lg:hidden"
+      >
+        {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+      </button>
+
+      {/* Mobile overlay */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-72 transform border-r border-white/[0.06] bg-black/40 backdrop-blur-2xl transition-transform duration-300 lg:relative lg:translate-x-0 lg:flex lg:flex-col ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+        style={{ flexShrink: 0 }}
+      >
+        <ParticleField />
+
+        {/* Logo */}
+        <div className="relative px-6 pt-7 pb-6">
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <div className="h-9 w-9 rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 p-[1.5px] shadow-lg shadow-violet-500/30">
+                <div className="flex h-full w-full items-center justify-center rounded-[14px] bg-black/80">
+                  <Zap className="h-4 w-4 text-white" />
+                </div>
+              </div>
+              <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-400 opacity-30 blur-md" />
+            </div>
+            <div>
+              <h1 className="text-[15px] font-semibold tracking-tight text-white">Repetive People</h1>
+              <p className="text-[11px] text-slate-500">Potential amplifier</p>
+            </div>
+          </div>
+          <div className="mt-5 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+        </div>
+
+        {/* Nav */}
+        <nav className="flex-1 space-y-1 px-3 pb-4">
+          <p className="mb-3 px-3 text-[10px] font-medium uppercase tracking-[0.2em] text-slate-600">Navigation</p>
+          {navItems.map(({ key, label, icon: Icon, color }) => {
+            const active = page === key;
+            return (
+              <button
+                key={key}
+                onClick={() => setPage(key)}
+                data-testid={`nav-${key}`}
+                className={`group relative flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all duration-200 ${
+                  active
+                    ? "bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_0_1px_rgba(255,255,255,0.06)]"
+                    : "text-slate-500 hover:bg-white/[0.04] hover:text-slate-200"
+                }`}
+              >
+                {active && (
+                  <motion.div
+                    layoutId="activeNav"
+                    className="absolute inset-0 rounded-2xl bg-gradient-to-r from-violet-600/15 via-fuchsia-500/10 to-cyan-400/10"
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
+                  />
+                )}
+                <span className={`relative ${active ? color : "text-slate-600 group-hover:text-slate-400"}`}>
+                  <Icon className="h-[18px] w-[18px]" />
+                </span>
+                <span className="relative text-[13px] font-medium">{label}</span>
+                {active && (
+                  <ChevronRight className={`relative ml-auto h-3.5 w-3.5 ${color}`} />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* System state */}
+        <div className="p-3">
+          <div className="rounded-[20px] border border-white/[0.07] bg-white/[0.04] p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-600">System state</p>
+              <Activity className="h-3.5 w-3.5 text-emerald-400" />
+            </div>
+            <div className="mt-3 flex items-center justify-between">
+              <span className="text-[13px] text-slate-300">Org mode</span>
+              <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Active
+              </span>
+            </div>
+            <div className="mt-3 h-1.5 rounded-full bg-white/5">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: "68%" }}
+                transition={{ duration: 1.5, delay: 0.5, ease: "easeOut" }}
+                className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400"
+              />
+            </div>
+            <p className="mt-2.5 text-[11px] leading-5 text-slate-600">
+              3 opportunities · 1 sprint · 6 agents
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main content */}
+      <main className="relative z-10 flex-1 overflow-auto">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={page}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
+            className="mx-auto max-w-[1600px] px-6 py-8 lg:px-10"
+          >
+            {children}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+    </div>
+  );
+}
