@@ -1,100 +1,11 @@
-import { useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { Zap, Lock, ChevronRight, Eye, EyeOff, Sparkles } from "lucide-react";
+import { useDashboard } from "@/hooks/use-dashboard";
+import { useUser } from "@/hooks/use-user";
+import PersonalizationLoading from "@/components/personalization-loading";
 
-const nodes = [
-  {
-    id: "current",
-    title: "Current Role",
-    subtitle: "PM / Builder",
-    x: 42, y: 44,
-    size: "large",
-    unlocked: true,
-    gradient: "from-violet-500 via-fuchsia-500 to-purple-600",
-    glow: "rgba(139,92,246,0.5)",
-    connections: ["ai-builder", "advisor", "productized"],
-    why: "Your home base — all paths start here",
-    adjacency: 100,
-  },
-  {
-    id: "ai-builder",
-    title: "AI Builder",
-    subtitle: "High adjacency",
-    x: 18, y: 16,
-    size: "medium",
-    unlocked: true,
-    gradient: "from-cyan-400 via-sky-500 to-blue-500",
-    glow: "rgba(34,211,238,0.45)",
-    connections: ["operator-founder", "productized"],
-    why: "Your product instincts transfer directly to AI system design",
-    adjacency: 88,
-  },
-  {
-    id: "operator-founder",
-    title: "Operator / Founder",
-    subtitle: "Emerging path",
-    x: 68, y: 12,
-    size: "medium",
-    unlocked: true,
-    gradient: "from-emerald-400 via-teal-400 to-cyan-500",
-    glow: "rgba(52,211,153,0.45)",
-    connections: ["advisor"],
-    why: "Systems thinkers make the most effective founders",
-    adjacency: 72,
-  },
-  {
-    id: "advisor",
-    title: "Advisor / Studio",
-    subtitle: "Service pathway",
-    x: 20, y: 70,
-    size: "medium",
-    unlocked: true,
-    gradient: "from-amber-400 via-orange-400 to-yellow-500",
-    glow: "rgba(251,191,36,0.45)",
-    connections: ["content"],
-    why: "Your expertise packages well into strategic advisory",
-    adjacency: 65,
-  },
-  {
-    id: "productized",
-    title: "Productized Tool",
-    subtitle: "Venture node",
-    x: 50, y: 58,
-    size: "medium",
-    unlocked: true,
-    gradient: "from-rose-400 via-pink-500 to-fuchsia-600",
-    glow: "rgba(244,114,182,0.45)",
-    connections: ["content"],
-    why: "You already think in product systems — monetize that",
-    adjacency: 58,
-  },
-  {
-    id: "content",
-    title: "Content / IP",
-    subtitle: "Brand extension",
-    x: 76, y: 72,
-    size: "small",
-    unlocked: false,
-    gradient: "from-slate-500 to-slate-600",
-    glow: "rgba(100,116,139,0.3)",
-    connections: [],
-    why: "Adjacent but requires consistent publishing habit first",
-    adjacency: 34,
-  },
-  {
-    id: "venture",
-    title: "Venture Path",
-    subtitle: "Undiscovered",
-    x: 86, y: 36,
-    size: "small",
-    unlocked: false,
-    gradient: "from-slate-600 to-slate-700",
-    glow: "rgba(71,85,105,0.2)",
-    connections: [],
-    why: "Explore the operator-founder path to reveal this",
-    adjacency: 21,
-  },
-];
+type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
 
 const edges = [
   { from: "current", to: "ai-builder", color: "rgba(34,211,238,0.5)" },
@@ -107,7 +18,103 @@ const edges = [
   { from: "productized", to: "content", color: "rgba(100,116,139,0.25)" },
 ];
 
-function getNodeByIdForEdge(id: string) {
+function buildNodes(role: string, frontier: string, primarySkill: string, buildGoal: string, onboardingComplete: boolean) {
+  return [
+    {
+      id: "current",
+      title: role,
+      subtitle: onboardingComplete ? "Current role anchor" : "Current role",
+      x: 42, y: 44,
+      size: "large",
+      unlocked: true,
+      gradient: "from-violet-500 via-fuchsia-500 to-purple-600",
+      glow: "rgba(139,92,246,0.5)",
+      connections: ["ai-builder", "advisor", "productized"],
+      why: `Your home base. Every adjacent path should compound ${role.toLowerCase()}, not discard it.`,
+      adjacency: 100,
+    },
+    {
+      id: "ai-builder",
+      title: frontier,
+      subtitle: "Highest adjacency",
+      x: 18, y: 16,
+      size: "medium",
+      unlocked: true,
+      gradient: "from-cyan-400 via-sky-500 to-blue-500",
+      glow: "rgba(34,211,238,0.45)",
+      connections: ["operator-founder", "productized"],
+      why: `This is the cleanest expansion path from ${role.toLowerCase()} into the frontier you named.`,
+      adjacency: 88,
+    },
+    {
+      id: "operator-founder",
+      title: "Operator / Founder",
+      subtitle: onboardingComplete ? "Leverage play" : "Emerging path",
+      x: 68, y: 12,
+      size: "medium",
+      unlocked: true,
+      gradient: "from-emerald-400 via-teal-400 to-cyan-500",
+      glow: "rgba(52,211,153,0.45)",
+      connections: ["advisor"],
+      why: `A credible path if "${buildGoal}" starts behaving like a repeatable venture wedge.`,
+      adjacency: 72,
+    },
+    {
+      id: "advisor",
+      title: "Advisor / Studio",
+      subtitle: `${primarySkill} monetization`,
+      x: 20, y: 70,
+      size: "medium",
+      unlocked: true,
+      gradient: "from-amber-400 via-orange-400 to-yellow-500",
+      glow: "rgba(251,191,36,0.45)",
+      connections: ["content"],
+      why: `Your ${primarySkill.toLowerCase()} can be packaged into a service or studio-style offer.`,
+      adjacency: 65,
+    },
+    {
+      id: "productized",
+      title: buildGoal,
+      subtitle: onboardingComplete ? "Primary build" : "Venture node",
+      x: 50, y: 58,
+      size: "medium",
+      unlocked: true,
+      gradient: "from-rose-400 via-pink-500 to-fuchsia-600",
+      glow: "rgba(244,114,182,0.45)",
+      connections: ["content"],
+      why: "This is the most direct path to tangible output in the next seven days.",
+      adjacency: 58,
+    },
+    {
+      id: "content",
+      title: "Content / IP",
+      subtitle: onboardingComplete ? "Signal amplifier" : "Brand extension",
+      x: 76, y: 72,
+      size: "small",
+      unlocked: onboardingComplete,
+      gradient: onboardingComplete ? "from-slate-400 to-slate-500" : "from-slate-500 to-slate-600",
+      glow: "rgba(100,116,139,0.3)",
+      connections: [],
+      why: `Use content to document the frontier you are exploring and strengthen distribution around ${buildGoal.toLowerCase()}.`,
+      adjacency: onboardingComplete ? 48 : 34,
+    },
+    {
+      id: "venture",
+      title: "Venture Path",
+      subtitle: onboardingComplete ? "Unlocked by execution" : "Undiscovered",
+      x: 86, y: 36,
+      size: "small",
+      unlocked: onboardingComplete,
+      gradient: onboardingComplete ? "from-cyan-700 to-violet-700" : "from-slate-600 to-slate-700",
+      glow: onboardingComplete ? "rgba(94,234,212,0.24)" : "rgba(71,85,105,0.2)",
+      connections: [],
+      why: "This becomes real after repeated output and market feedback, not before.",
+      adjacency: onboardingComplete ? 41 : 21,
+    },
+  ] as const;
+}
+
+function getNodeByIdForEdge(nodes: ReturnType<typeof buildNodes>, id: string) {
   return nodes.find((n) => n.id === id);
 }
 
@@ -122,7 +129,7 @@ function FrontierNode({
   selected,
   onSelect,
 }: {
-  node: typeof nodes[0];
+  node: ReturnType<typeof buildNodes>[number];
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -188,13 +195,70 @@ function FrontierNode({
   );
 }
 
-export default function FrontierPage() {
+export default function FrontierPage({ onNavigate }: { onNavigate?: (page: Page) => void }) {
   const [selected, setSelected] = useState<string | null>("current");
   const [showLocked, setShowLocked] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
+  const { user } = useUser();
+  const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
+
+  const role = user?.role || dashboard?.currentRole || "Product builder";
+  const frontier = user?.frontier || "AI systems";
+  const primarySkill = user?.skills?.split(",")[0]?.trim() || "core strength";
+  const buildGoal = user?.build || dashboard?.activeSprintName || "7-day MVP";
+  const onboardingComplete = user?.onboarding_complete === "true";
+  const nodes = buildNodes(role, frontier, primarySkill, buildGoal, onboardingComplete);
 
   const selectedNode = nodes.find((n) => n.id === selected);
   const visibleNodes = showLocked ? nodes : nodes.filter((n) => n.unlocked);
+
+  useEffect(() => {
+    if (showLocked) return;
+    if (!selectedNode || selectedNode.unlocked) return;
+    setSelected("current");
+  }, [selectedNode, showLocked]);
+
+  function handleExploreSelectedNode() {
+    if (!selectedNode) return;
+
+    if (!selectedNode.unlocked) {
+      onNavigate?.("onboarding");
+      return;
+    }
+
+    const destinationByNode: Record<string, Page> = {
+      current: "home",
+      "ai-builder": "projects",
+      "operator-founder": "projects",
+      advisor: "ideas",
+      productized: "projects",
+      content: "ideas",
+      venture: "agents",
+    };
+
+    onNavigate?.(destinationByNode[selectedNode.id] ?? "home");
+  }
+
+  const exploreLabel = !selectedNode
+    ? "Select a path"
+    : !selectedNode.unlocked
+      ? "Complete onboarding to unlock"
+      : selectedNode.id === "venture"
+        ? "Open agent team"
+        : selectedNode.id === "current"
+          ? "Return to command center"
+          : selectedNode.id === "advisor" || selectedNode.id === "content"
+            ? "Open idea pipeline"
+            : "Open sprint workspace";
+
+  if (onboardingComplete && isDashboardLoading && !dashboard) {
+    return (
+      <PersonalizationLoading
+        title="Loading your frontier map"
+        description="Rebuilding adjacency paths from your current role, frontier, and active build."
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -211,8 +275,8 @@ export default function FrontierPage() {
           Role adjacency, latent potential &amp; expansion paths
         </h2>
         <p className="mt-2.5 max-w-3xl text-[14px] leading-6 text-slate-500">
-          Your map starts small around your current role, then lights up adjacent paths based on
-          skills, ambition signals, and validated action. Each node represents a reachable territory.
+          The map is anchored around {role}, then expands toward {frontier} and adjacent monetization
+          paths based on the signals you have already provided.
         </p>
       </motion.div>
 
@@ -254,8 +318,8 @@ export default function FrontierPage() {
           {/* SVG edges */}
           <svg className="absolute inset-0 h-full w-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
             {edges.map((edge) => {
-              const fromNode = getNodeByIdForEdge(edge.from);
-              const toNode = getNodeByIdForEdge(edge.to);
+              const fromNode = getNodeByIdForEdge(nodes, edge.from);
+              const toNode = getNodeByIdForEdge(nodes, edge.to);
               if (!fromNode || !toNode) return null;
               const isVisible =
                 showLocked ||
@@ -403,10 +467,21 @@ export default function FrontierPage() {
               {selectedNode.unlocked && (
                 <button
                   data-testid={`button-explore-${selectedNode.id}`}
+                  onClick={handleExploreSelectedNode}
                   className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 py-3 text-[13px] font-semibold text-white transition hover:opacity-90"
                 >
                   <Sparkles className="h-4 w-4" />
-                  Explore this path
+                  {exploreLabel}
+                </button>
+              )}
+              {!selectedNode.unlocked && (
+                <button
+                  data-testid={`button-explore-${selectedNode.id}`}
+                  onClick={handleExploreSelectedNode}
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.04] py-3 text-[13px] font-semibold text-slate-200 transition hover:bg-white/[0.06]"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  {exploreLabel}
                 </button>
               )}
             </motion.div>
@@ -415,6 +490,17 @@ export default function FrontierPage() {
               <p className="text-[14px] text-slate-500">Select a node to explore</p>
             </div>
           )}
+
+          {/* How the map works */}
+          <div
+            className="rounded-[28px] border border-white/[0.08] bg-white/[0.02] p-5"
+            style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)" }}
+          >
+            <p className="mb-2 text-[13px] font-semibold text-white">Current signal</p>
+            <p className="text-[13px] leading-6 text-slate-400">
+              {dashboard?.nextAction || `Use ${buildGoal} as the proof point that unlocks more of the map.`}
+            </p>
+          </div>
 
           {/* How the map works */}
           <div

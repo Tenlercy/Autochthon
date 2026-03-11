@@ -1,17 +1,32 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Rocket, CheckCircle2, Circle, Clock, AlertCircle, ChevronRight,
-  ChevronDown, ChevronUp, Plus, Flame, Target, Calendar
+  Rocket,
+  CheckCircle2,
+  Circle,
+  Clock,
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  Flame,
+  Target,
+  Sparkles,
 } from "lucide-react";
+import { useDashboard } from "@/hooks/use-dashboard";
+import { useUser } from "@/hooks/use-user";
+import PersonalizationLoading from "@/components/personalization-loading";
 
+type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
 type TaskStatus = "done" | "active" | "pending" | "blocked";
+
 interface Task {
   id: number;
   label: string;
   status: TaskStatus;
   owner: string;
 }
+
 interface Sprint {
   id: number;
   name: string;
@@ -25,7 +40,7 @@ interface Sprint {
   tasks: Task[];
 }
 
-const sprints: Sprint[] = [
+const defaultSprints: Sprint[] = [
   {
     id: 1,
     name: "7-Day AI Copilot MVP",
@@ -81,11 +96,11 @@ const sprints: Sprint[] = [
   },
 ];
 
-const taskStatusConfig: Record<TaskStatus, { icon: typeof CheckCircle2; color: string; label: string }> = {
-  done: { icon: CheckCircle2, color: "text-emerald-400", label: "Done" },
-  active: { icon: Flame, color: "text-amber-400", label: "Active" },
-  pending: { icon: Circle, color: "text-slate-600", label: "Pending" },
-  blocked: { icon: AlertCircle, color: "text-rose-400", label: "Blocked" },
+const taskStatusConfig: Record<TaskStatus, { icon: typeof CheckCircle2; color: string }> = {
+  done: { icon: CheckCircle2, color: "text-emerald-400" },
+  active: { icon: Flame, color: "text-amber-400" },
+  pending: { icon: Circle, color: "text-slate-600" },
+  blocked: { icon: AlertCircle, color: "text-rose-400" },
 };
 
 const stagger = {
@@ -95,7 +110,6 @@ const stagger = {
 
 function SprintCard({ sprint }: { sprint: Sprint }) {
   const [open, setOpen] = useState(sprint.status === "active");
-
   const doneTasks = sprint.tasks.filter((t) => t.status === "done").length;
 
   return (
@@ -107,7 +121,6 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
         boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05), 0 8px 32px rgba(0,0,0,0.3)",
       }}
     >
-      {/* Top bar */}
       <div
         className="h-1"
         style={{
@@ -117,7 +130,6 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
       />
 
       <div className="p-6">
-        {/* Header */}
         <div className="flex items-start gap-4">
           <div
             className="relative mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
@@ -140,8 +152,8 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
                     sprint.status === "active"
                       ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
                       : sprint.status === "completed"
-                      ? "border-violet-500/20 bg-violet-500/10 text-violet-300"
-                      : "border-slate-600/30 bg-slate-700/20 text-slate-400"
+                        ? "border-violet-500/20 bg-violet-500/10 text-violet-300"
+                        : "border-slate-600/30 bg-slate-700/20 text-slate-400"
                   }`}
                 >
                   {sprint.status === "active" ? "Active" : sprint.status === "completed" ? "Completed" : "Upcoming"}
@@ -149,7 +161,6 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
               </div>
             </div>
 
-            {/* Meta */}
             <div className="mt-3 flex flex-wrap items-center gap-4 text-[12px] text-slate-500">
               <span className="flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-slate-600" />
@@ -165,7 +176,6 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
               </span>
             </div>
 
-            {/* Progress bar */}
             {sprint.status === "active" && (
               <div className="mt-4">
                 <div className="mb-1.5 flex items-center justify-between text-[11px]">
@@ -185,15 +195,12 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
           </div>
         </div>
 
-        {/* Toggle tasks */}
         <button
           data-testid={`toggle-tasks-${sprint.id}`}
           onClick={() => setOpen(!open)}
           className="mt-4 flex w-full items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-left transition hover:border-white/10 hover:bg-white/[0.04]"
         >
-          <span className="text-[12px] font-medium text-slate-400">
-            Tasks ({doneTasks}/{sprint.tasks.length} complete)
-          </span>
+          <span className="text-[12px] font-medium text-slate-400">Tasks ({doneTasks}/{sprint.tasks.length} complete)</span>
           {open ? <ChevronUp className="h-3.5 w-3.5 text-slate-600" /> : <ChevronDown className="h-3.5 w-3.5 text-slate-600" />}
         </button>
 
@@ -237,10 +244,61 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
   );
 }
 
-export default function ProjectsPage() {
+export default function ProjectsPage({ onNavigate }: { onNavigate?: (page: Page) => void }) {
+  const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
+  const { user } = useUser();
+
+  const onboardingComplete = user?.onboarding_complete === "true";
+  const activeSprintName = dashboard?.activeSprintName || "7-day MVP";
+  const buildGoal = user?.build || activeSprintName;
+  const frontier = user?.frontier || "AI systems";
+  const hoursLabel = dashboard?.hoursLabel ?? user?.constraints?.hours ?? "6-8 hours this week";
+  const sprints: Sprint[] = Array.isArray(dashboard?.sprints) ? dashboard.sprints : defaultSprints;
+  const totalTasks = sprints.reduce((sum, sprint) => sum + sprint.tasks.length, 0);
+  const completedTasks = sprints.reduce(
+    (sum, sprint) => sum + sprint.tasks.filter((task) => task.status === "done").length,
+    0,
+  );
+  const activeSprints = sprints.filter((sprint) => sprint.status === "active").length;
+  const upcomingSprints = sprints.filter((sprint) => sprint.status === "upcoming").length;
+
+  if (onboardingComplete && isDashboardLoading && !dashboard) {
+    return (
+      <PersonalizationLoading
+        title="Loading your sprint workspace"
+        description="Syncing sprint scope, task owners, and output targets from your onboarding profile."
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {!onboardingComplete && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-[24px] border border-violet-500/20 bg-violet-500/8 p-5"
+          style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)" }}
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="pr-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-violet-300">Projects setup</p>
+              <p className="mt-1 text-[14px] leading-6 text-slate-300">
+                Complete onboarding to personalize your sprint scope and generate role-specific task recommendations.
+              </p>
+            </div>
+            <button
+              data-testid="button-complete-onboarding"
+              onClick={() => onNavigate?.("onboarding")}
+              className="inline-flex items-center gap-2 rounded-xl border border-violet-300/30 bg-violet-300/10 px-4 py-2 text-[13px] font-medium text-violet-100 transition hover:bg-violet-300/15"
+            >
+              <Sparkles className="h-4 w-4" />
+              Complete onboarding
+            </button>
+          </div>
+        </motion.div>
+      )}
+
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -249,11 +307,14 @@ export default function ProjectsPage() {
             </div>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white">Active sprints & projects</h2>
             <p className="mt-2 text-[14px] leading-6 text-slate-500">
-              Each sprint is a scoped time-box with clear owners, outputs, and review checkpoints.
+              {onboardingComplete
+                ? `Each sprint now reflects your stated build, frontier, and weekly capacity. Current focus: ${buildGoal}.`
+                : "Each sprint is a scoped time-box with clear owners, outputs, and review checkpoints."}
             </p>
           </div>
           <button
             data-testid="button-new-sprint"
+            onClick={() => onNavigate?.("ideas")}
             className="shrink-0 flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5 text-[13px] font-medium text-slate-300 transition hover:border-white/15 hover:text-white"
           >
             <Plus className="h-4 w-4" />
@@ -262,7 +323,6 @@ export default function ProjectsPage() {
         </div>
       </motion.div>
 
-      {/* Stats */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -270,9 +330,9 @@ export default function ProjectsPage() {
         className="grid gap-4 sm:grid-cols-3"
       >
         {[
-          { label: "Active sprints", value: "1", sub: "7-day MVP sprint", color: "text-emerald-400", bg: "bg-emerald-500/10" },
-          { label: "Upcoming", value: "2", sub: "Ready to activate", color: "text-cyan-400", bg: "bg-cyan-500/10" },
-          { label: "Total tasks", value: "14", sub: "5 completed", color: "text-violet-400", bg: "bg-violet-500/10" },
+          { label: "Active sprints", value: String(activeSprints), sub: activeSprintName, color: "text-emerald-400", bg: "bg-emerald-500/10" },
+          { label: "Upcoming", value: String(upcomingSprints), sub: onboardingComplete ? `Next frontier: ${frontier}` : "Ready to activate", color: "text-cyan-400", bg: "bg-cyan-500/10" },
+          { label: "Total tasks", value: String(totalTasks), sub: `${completedTasks} completed`, color: "text-violet-400", bg: "bg-violet-500/10" },
         ].map((stat) => (
           <div
             key={stat.label}
@@ -283,7 +343,9 @@ export default function ProjectsPage() {
               <div>
                 <p className="text-[12px] text-slate-500">{stat.label}</p>
                 <p className="mt-2 text-3xl font-bold text-white">{stat.value}</p>
-                <p className="mt-1 text-[12px] text-slate-600">{stat.sub}</p>
+                <p className="mt-1 text-[12px] text-slate-600">
+                  {stat.label === "Active sprints" && onboardingComplete ? `${stat.sub} · ${hoursLabel}` : stat.sub}
+                </p>
               </div>
               <div className={`rounded-xl ${stat.bg} p-2`}>
                 <Rocket className={`h-4 w-4 ${stat.color}`} />
@@ -293,13 +355,7 @@ export default function ProjectsPage() {
         ))}
       </motion.div>
 
-      {/* Sprints */}
-      <motion.div
-        variants={stagger.container}
-        initial="hidden"
-        animate="show"
-        className="space-y-5"
-      >
+      <motion.div variants={stagger.container} initial="hidden" animate="show" className="space-y-5">
         {sprints.map((sprint) => (
           <SprintCard key={sprint.id} sprint={sprint} />
         ))}

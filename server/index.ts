@@ -33,6 +33,41 @@ export function log(message: string, source = "express") {
   console.log(`${formattedTime} [${source}] ${message}`);
 }
 
+function sanitizeApiLogBody(path: string, body: unknown) {
+  if (!body || typeof body !== "object") {
+    return body;
+  }
+
+  if (path === "/api/user") {
+    return { redacted: true, resource: "user" };
+  }
+
+  if (path === "/api/user/onboarding") {
+    return { redacted: true, resource: "onboarding-update" };
+  }
+
+  if (path === "/api/user/onboarding/reset") {
+    return { redacted: true, resource: "onboarding-reset" };
+  }
+
+  if (path === "/api/dashboard") {
+    const dashboard = body as Record<string, unknown>;
+
+    return {
+      redacted: true,
+      resource: "dashboard",
+      currentRole: dashboard.currentRole,
+      frontierScore: dashboard.frontierScore,
+      onboardingComplete: dashboard.onboardingComplete,
+      opportunities: Array.isArray(dashboard.opportunities) ? dashboard.opportunities.length : undefined,
+      sprints: Array.isArray(dashboard.sprints) ? dashboard.sprints.length : undefined,
+      agentTeam: Array.isArray(dashboard.agentTeam) ? dashboard.agentTeam.length : undefined,
+    };
+  }
+
+  return body;
+}
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
@@ -49,7 +84,7 @@ app.use((req, res, next) => {
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+        logLine += ` :: ${JSON.stringify(sanitizeApiLogBody(path, capturedJsonResponse))}`;
       }
 
       log(logLine);

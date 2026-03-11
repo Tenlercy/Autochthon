@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2, ChevronRight, ChevronLeft, Sparkles, User, Target,
   Briefcase, Clock, ArrowRight, Zap
 } from "lucide-react";
+import { useUser } from "@/hooks/use-user";
 
 const steps = [
   {
@@ -74,16 +75,88 @@ const outputs = [
   "Recommended first sprint",
 ];
 
-export default function OnboardingPage() {
+type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
+
+function buildValuesFromUser(user: ReturnType<typeof useUser>["user"]): Record<string, string> {
+  if (!user) return {};
+
+  return {
+    role: user.role || "",
+    years: user.years || "",
+    domain: user.domain || "",
+    self_desc: user.self_desc || "",
+    become: user.become || "",
+    build: user.build || "",
+    frontier: user.frontier || "",
+    portfolio: user.portfolio || "",
+    past_projects: user.past_projects || "",
+    skills: user.skills || "",
+    hours: user.constraints?.hours || "",
+    risk: user.constraints?.risk || "",
+    working_mode: user.constraints?.working_mode || "",
+    no_ai: user.constraints?.no_ai || "",
+  };
+}
+
+export default function OnboardingPage({ onNavigate }: { onNavigate?: (page: Page) => void }) {
   const [currentStep, setCurrentStep] = useState(0);
   const [completed, setCompleted] = useState(false);
+  const [shouldAutoRedirect, setShouldAutoRedirect] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const hasHydratedFromUser = useRef(false);
+  const { user, isLoading, updateOnboarding, resetOnboarding } = useUser();
 
-  function handleNext() {
+  useEffect(() => {
+    if (!user || hasHydratedFromUser.current) return;
+
+    setValues(buildValuesFromUser(user));
+    setCompleted(user.onboarding_complete === "true");
+    setShouldAutoRedirect(false);
+    hasHydratedFromUser.current = true;
+  }, [user]);
+
+  useEffect(() => {
+    if (!completed || !shouldAutoRedirect) return;
+
+    const timer = window.setTimeout(() => {
+      onNavigate?.("home");
+    }, 2200);
+
+    return () => window.clearTimeout(timer);
+  }, [completed, onNavigate, shouldAutoRedirect]);
+
+  async function handleNext() {
     if (currentStep < steps.length - 1) {
       setCurrentStep(currentStep + 1);
     } else {
-      setCompleted(true);
+      setSaveError(null);
+      const { hours, risk, working_mode, no_ai, ...profileFields } = values;
+      const payload = {
+        ...profileFields,
+        constraints: {
+          hours,
+          risk,
+          working_mode,
+          no_ai,
+        },
+      };
+
+      // Save onboarding data
+      setIsSaving(true);
+      try {
+        const updated = await updateOnboarding(payload);
+        setValues(buildValuesFromUser(updated));
+        setCompleted(updated.onboarding_complete === "true");
+        setShouldAutoRedirect(updated.onboarding_complete === "true");
+      } catch (error) {
+        console.error("Failed to save onboarding:", error);
+        setSaveError("Could not save your onboarding details. Please try again.");
+      } finally {
+        setIsSaving(false);
+      }
     }
   }
 
@@ -91,8 +164,62 @@ export default function OnboardingPage() {
     if (currentStep > 0) setCurrentStep(currentStep - 1);
   }
 
+  async function handleRestart() {
+    setSaveError(null);
+    setIsResetting(true);
+    try {
+      hasHydratedFromUser.current = false;
+      const updated = await resetOnboarding();
+      setValues(buildValuesFromUser(updated));
+      setCompleted(false);
+      setShouldAutoRedirect(false);
+      setCurrentStep(0);
+      hasHydratedFromUser.current = true;
+    } catch (error) {
+      console.error("Failed to reset onboarding:", error);
+      setSaveError("Could not reset your onboarding details. Please try again.");
+    } finally {
+      setIsResetting(false);
+    }
+  }
+
+  function handleEditDetails() {
+    setSaveError(null);
+    setShouldAutoRedirect(false);
+    setCompleted(false);
+    setCurrentStep(0);
+  }
+
   const step = steps[currentStep];
   const Icon = step.icon;
+  const summaryRole = values.role || user?.role || "your current role";
+  const summaryBuild = values.build || user?.build || "your first build";
+  const summaryFrontier = values.frontier || user?.frontier || "your next frontier";
+
+  if (isLoading && !hasHydratedFromUser.current) {
+    return (
+      <div className="space-y-6">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-3">
+          <div className="h-5 w-24 rounded-full bg-white/[0.06]" />
+          <div className="h-10 w-72 rounded-2xl bg-white/[0.06]" />
+          <div className="h-4 w-[32rem] max-w-full rounded-full bg-white/[0.04]" />
+        </motion.div>
+        <div
+          className="rounded-[28px] border border-white/[0.08] bg-white/[0.02] p-7"
+          style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06), 0 16px 48px rgba(0,0,0,0.4)" }}
+        >
+          <div className="space-y-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="space-y-2">
+                <div className="h-4 w-32 rounded-full bg-white/[0.05]" />
+                <div className="h-12 rounded-xl bg-white/[0.04]" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -217,6 +344,11 @@ export default function OnboardingPage() {
                   </div>
 
                   {/* Navigation */}
+                  {saveError && (
+                    <p className="mb-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[12px] text-rose-300">
+                      {saveError}
+                    </p>
+                  )}
                   <div className="mt-7 flex items-center justify-between">
                     <button
                       data-testid="button-back"
@@ -230,12 +362,13 @@ export default function OnboardingPage() {
                     <button
                       data-testid="button-next"
                       onClick={handleNext}
-                      className={`flex items-center gap-2 rounded-xl bg-gradient-to-r ${step.gradient} px-5 py-2.5 text-[13px] font-semibold text-white shadow-lg transition hover:opacity-90`}
+                      disabled={isSaving}
+                      className={`flex items-center gap-2 rounded-xl bg-gradient-to-r ${step.gradient} px-5 py-2.5 text-[13px] font-semibold text-white shadow-lg transition hover:opacity-90 disabled:opacity-50`}
                     >
                       {currentStep === steps.length - 1 ? (
                         <>
                           <Sparkles className="h-4 w-4" />
-                          Generate my system
+                          {isSaving ? "Generating..." : "Generate my system"}
                         </>
                       ) : (
                         <>
@@ -322,6 +455,26 @@ export default function OnboardingPage() {
             <p className="mt-3 text-[15px] text-slate-400 max-w-md mx-auto">
               Your agents have built your capability map, identified 3 frontier opportunities, and prepared your first sprint.
             </p>
+            <p className="mt-2 text-[12px] font-medium uppercase tracking-[0.16em] text-cyan-300">
+              {shouldAutoRedirect ? "Redirecting to command center..." : "Profile calibrated and ready"}
+            </p>
+
+            <div className="mt-8 grid max-w-4xl gap-3 text-left sm:grid-cols-3 mx-auto">
+              {[
+                { label: "Role anchor", value: summaryRole },
+                { label: "Primary build", value: summaryBuild },
+                { label: "Expansion frontier", value: summaryFrontier },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-4"
+                  style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)" }}
+                >
+                  <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">{item.label}</p>
+                  <p className="mt-2 text-[14px] font-medium leading-6 text-white">{item.value}</p>
+                </div>
+              ))}
+            </div>
 
             <div className="mt-8 grid gap-3 sm:grid-cols-2 text-left max-w-2xl mx-auto">
               {outputs.map((item, i) => (
@@ -341,17 +494,26 @@ export default function OnboardingPage() {
             <div className="mt-8 flex items-center justify-center gap-3">
               <button
                 data-testid="button-view-command-center"
+                onClick={() => onNavigate?.("home")}
                 className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-3 text-[14px] font-semibold text-white shadow-lg shadow-violet-500/20 transition hover:opacity-90"
               >
                 <Zap className="h-4 w-4" />
                 Go to Command Center
               </button>
               <button
-                data-testid="button-restart-onboarding"
-                onClick={() => { setCompleted(false); setCurrentStep(0); setValues({}); }}
-                className="rounded-2xl border border-white/[0.08] bg-white/[0.04] px-6 py-3 text-[14px] font-medium text-slate-400 transition hover:text-white"
+                data-testid="button-edit-onboarding"
+                onClick={handleEditDetails}
+                className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 px-6 py-3 text-[14px] font-medium text-cyan-100 transition hover:bg-cyan-400/15"
               >
-                Start over
+                Edit details
+              </button>
+              <button
+                data-testid="button-restart-onboarding"
+                onClick={handleRestart}
+                disabled={isResetting}
+                className="rounded-2xl border border-white/[0.08] bg-white/[0.04] px-6 py-3 text-[14px] font-medium text-slate-400 transition hover:text-white disabled:opacity-50"
+              >
+                {isResetting ? "Resetting..." : "Start over"}
               </button>
             </div>
           </motion.div>

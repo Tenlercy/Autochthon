@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { useQuery } from "@tanstack/react-query";
 import {
   Target, Compass, Rocket, Layers3, ChevronRight, Lock, Activity,
   Sparkles, ArrowUpRight, CheckCircle2, Clock, Zap, TrendingUp,
   Globe, Star
 } from "lucide-react";
+import { type DashboardAgent, type DashboardOpportunity, useDashboard } from "@/hooks/use-dashboard";
+import { useUser } from "@/hooks/use-user";
+import PersonalizationLoading from "@/components/personalization-loading";
 
 const stagger = {
   container: {
@@ -75,22 +77,66 @@ const agentList = [
   { name: "Output Agent", color: "bg-rose-500", status: "Ready" },
 ];
 
-export default function HomePage() {
-  const [activeOpp, setActiveOpp] = useState(0);
-  const { data: dashboard, isLoading } = useQuery({
-    queryKey: ["dashboard"],
-    queryFn: async () => {
-      const res = await fetch("/api/dashboard");
-      if (!res.ok) throw new Error("Failed to load dashboard");
-      return res.json();
-    },
-    staleTime: 2 * 60 * 1000,
-  });
+const agentColorById: Record<DashboardAgent["id"], string> = {
+  chief: "bg-violet-500",
+  identity: "bg-fuchsia-500",
+  strategy: "bg-cyan-500",
+  execution: "bg-emerald-500",
+  scout: "bg-amber-500",
+  output: "bg-rose-500",
+};
 
-  const opportunities = dashboard?.opportunities || [];
-  const frontierScore = dashboard?.frontierScore || 68;
-  const currentRole = dashboard?.currentRole || "Product builder";
-  const activeSprintName = dashboard?.activeSprintName || "7-day MVP";
+export default function HomePage({ onNavigate }: { onNavigate?: (page: "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects") => void }) {
+  const [activeOpp, setActiveOpp] = useState(0);
+  const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
+  const { user } = useUser();
+
+  const opportunities = dashboard?.opportunities ?? opportunityData;
+  const frontierScore = dashboard?.frontierScore ?? 68;
+  const currentRole = dashboard?.currentRole ?? "Product builder";
+  const activeSprintName = dashboard?.activeSprintName ?? "7-day MVP";
+  const nextAction = dashboard?.nextAction ?? "Choose one opportunity and convert it into a tight 7-day sprint.";
+  const profileSummary = dashboard?.profileSummary ?? "Your AI team is ready to turn your role into adjacent opportunities.";
+  const onboardingComplete = dashboard?.onboardingComplete ?? (user?.onboarding_complete === "true");
+  const frontier = user?.frontier ?? "AI systems";
+  const buildGoal = user?.build ?? activeSprintName;
+  const primarySkill = dashboard?.primarySkill ?? user?.skills?.split(",")[0]?.trim() ?? "Systems thinking";
+  const hoursLabel = dashboard?.hoursLabel ?? user?.constraints?.hours ?? "6-8 hours this week";
+  const riskLabel = dashboard?.riskLabel ?? user?.constraints?.risk ?? "Medium risk tolerance";
+  const operatingMode = dashboard?.operatingMode ?? user?.constraints?.working_mode ?? "Focused written execution";
+  const roleTags = onboardingComplete
+    ? [currentRole, primarySkill, hoursLabel, operatingMode]
+    : ["Role-first UX", "Human-led governance", "Idea-to-reality workflow", "Persistent agent team"];
+  const agentStatuses = useMemo(() => {
+    if (dashboard?.agentTeam?.length) {
+      return dashboard.agentTeam.map((agent) => ({
+        name: agent.name,
+        color: agentColorById[agent.id],
+        status: agent.status,
+      }));
+    }
+
+    return onboardingComplete
+      ? agentList
+      : agentList.map((agent) => ({
+          ...agent,
+          status: agent.name === "Chief of Staff" ? "Waiting on intake" : "Standby",
+        }));
+  }, [dashboard?.agentTeam, onboardingComplete]);
+
+  useEffect(() => {
+    if (activeOpp < opportunities.length) return;
+    setActiveOpp(0);
+  }, [activeOpp, opportunities.length]);
+
+  if (onboardingComplete && isDashboardLoading && !dashboard) {
+    return (
+      <PersonalizationLoading
+        title="Loading your command center"
+        description="Pulling your ranked opportunities, sprint brief, and agent status before the dashboard renders."
+      />
+    );
+  }
 
   return (
     <motion.div variants={stagger.container} initial="hidden" animate="show" className="space-y-6">
@@ -122,12 +168,10 @@ export default function HomePage() {
                 </span>
               </h2>
               <p className="mt-4 text-base leading-7 text-slate-400">
-                Repetive People organizes a persistent AI team around you — not to replace your role,
-                but to compound it. Translate your identity, goals, and ideas into opportunity discovery
-                and real outputs.
+                {profileSummary}
               </p>
               <div className="mt-6 flex flex-wrap gap-2.5">
-                {["Role-first UX", "Human-led governance", "Idea-to-reality workflow", "Persistent agent team"].map((tag) => (
+                {roleTags.map((tag) => (
                   <span
                     key={tag}
                     className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 text-[13px] text-slate-300"
@@ -159,15 +203,18 @@ export default function HomePage() {
                   <Zap className="h-3.5 w-3.5 text-violet-400" />
                   <span className="text-[11px] font-medium uppercase tracking-wider text-violet-400">Priority action</span>
                 </div>
-                <p className="mt-2 text-[15px] font-semibold text-white">Start the 7-day MVP sprint</p>
+                <p className="mt-2 text-[15px] font-semibold text-white">
+                  {onboardingComplete ? "Start your prioritized sprint" : "Complete your strategic intake"}
+                </p>
                 <p className="mt-2 text-[13px] leading-5 text-slate-500">
-                  Product scope, problem statement, landing page copy, and first clickable demo frame.
+                  {nextAction}
                 </p>
                 <button
                   data-testid="button-open-sprint"
+                  onClick={() => onNavigate?.(onboardingComplete ? "projects" : "onboarding")}
                   className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-slate-950 transition hover:bg-slate-100"
                 >
-                  Open sprint <ChevronRight className="h-3.5 w-3.5" />
+                  {onboardingComplete ? "Open sprint" : "Start onboarding"} <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
@@ -181,7 +228,7 @@ export default function HomePage() {
           {
             label: "Current role",
             value: currentRole,
-            note: "Systems, tools & execution",
+            note: onboardingComplete ? `Primary wedge: ${primarySkill}` : "Systems, tools & execution",
             icon: Layers3,
             color: "text-violet-400",
             glow: "bg-violet-500/10",
@@ -189,7 +236,7 @@ export default function HomePage() {
           {
             label: "Frontier score",
             value: `${frontierScore} / 100`,
-            note: "High adjacency to AI builder & founder paths",
+            note: onboardingComplete ? `Adjacency into ${frontier}` : "High adjacency to AI builder & founder paths",
             icon: Compass,
             color: "text-cyan-400",
             glow: "bg-cyan-500/10",
@@ -197,7 +244,7 @@ export default function HomePage() {
           {
             label: "Active sprint",
             value: activeSprintName,
-            note: "1 project · 3 outputs this week",
+            note: onboardingComplete ? `${buildGoal} shaped to fit ${hoursLabel}` : "1 project · 3 outputs this week",
             icon: Rocket,
             color: "text-emerald-400",
             glow: "bg-emerald-500/10",
@@ -230,7 +277,7 @@ export default function HomePage() {
             <TrendingUp className="h-5 w-5 text-slate-600" />
           </div>
           <div className="space-y-3">
-            {opportunities.map((item: any, idx: number) => (
+            {opportunities.map((item: DashboardOpportunity, idx: number) => (
               <motion.div
                 key={item.title}
                 data-testid={`opportunity-card-${idx}`}
@@ -244,7 +291,8 @@ export default function HomePage() {
                 }`}
               >
                 <div
-                  className={`absolute inset-0 bg-gradient-to-r ${item.gradient} opacity-${activeOpp === idx ? "100" : "0"} transition-opacity duration-300`}
+                  className={`absolute inset-0 bg-gradient-to-r ${item.gradient} transition-opacity duration-300`}
+                  style={{ opacity: activeOpp === idx ? 1 : 0 }}
                 />
                 <div className="relative">
                   <div className="flex items-start justify-between gap-3">
@@ -299,13 +347,13 @@ export default function HomePage() {
                 <h3 className="mt-1 text-[17px] font-semibold text-white">Agent team snapshot</h3>
               </div>
               <div className="flex -space-x-2">
-                {agentList.slice(0, 4).map((a) => (
+                {agentStatuses.slice(0, 4).map((a) => (
                   <div key={a.name} className={`h-6 w-6 rounded-full ${a.color} border-2 border-black/80 ring-1 ring-white/10`} />
                 ))}
               </div>
             </div>
             <div className="space-y-2">
-              {agentList.map((agent) => (
+              {agentStatuses.map((agent) => (
                 <div
                   key={agent.name}
                   data-testid={`agent-row-${agent.name.replace(/\s+/g, "-").toLowerCase()}`}
@@ -346,6 +394,32 @@ export default function HomePage() {
             </div>
           </Card3D>
 
+          <Card3D className="p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-cyan-400">Operating Brief</p>
+                <h3 className="mt-1 text-[17px] font-semibold text-white">How the system should work with you</h3>
+              </div>
+              <Globe className="h-4.5 w-4.5 text-cyan-400" />
+            </div>
+            <div className="space-y-2.5">
+              {[
+                { label: "Primary skill", value: primarySkill },
+                { label: "Weekly capacity", value: hoursLabel },
+                { label: "Risk posture", value: riskLabel },
+                { label: "Working mode", value: operatingMode },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-start justify-between gap-4 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3.5 py-3"
+                >
+                  <span className="text-[12px] text-slate-500">{item.label}</span>
+                  <span className="max-w-[60%] text-right text-[12px] font-medium leading-5 text-slate-200">{item.value}</span>
+                </div>
+              ))}
+            </div>
+          </Card3D>
+
           {/* Quick insight */}
           <Card3D className="overflow-hidden p-6">
             <div
@@ -357,13 +431,16 @@ export default function HomePage() {
             <div className="relative">
               <div className="mb-3 flex items-center gap-2">
                 <Star className="h-4 w-4 text-amber-400" />
-                <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-400">Daily insight</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-amber-400">Why now</p>
               </div>
               <p className="text-[14px] leading-6 text-slate-300">
-                "Most people only see the job they entered with — not the vast territory their capabilities
-                could unlock."
+                {onboardingComplete
+                  ? `Your strongest wedge is ${primarySkill.toLowerCase()}. The system should use it to make ${activeSprintName.toLowerCase()} smaller, faster, and easier to validate.`
+                  : "Most people only see the job they entered with, not the nearby territory their capabilities could unlock."}
               </p>
-              <p className="mt-3 text-[11px] text-slate-600">— Repetive People manifesto</p>
+              <p className="mt-3 text-[11px] text-slate-600">
+                {onboardingComplete ? "Personalized from your intake" : "Repetive People manifesto"}
+              </p>
             </div>
           </Card3D>
         </div>

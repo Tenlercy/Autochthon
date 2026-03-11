@@ -4,6 +4,11 @@ import {
   WandSparkles, Bell, Brain, Target, Search, FileText, RotateCcw,
   Star, ChevronDown, ChevronUp, Zap, ArrowRight
 } from "lucide-react";
+import { type DashboardAgent, useDashboard } from "@/hooks/use-dashboard";
+import { useUser } from "@/hooks/use-user";
+import PersonalizationLoading from "@/components/personalization-loading";
+
+type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
 
 const agentCards = [
   {
@@ -128,6 +133,73 @@ const agentCards = [
   },
 ];
 
+function buildAgentCards(
+  role: string,
+  frontier: string,
+  buildGoal: string,
+  primarySkill: string,
+  agentStates: Partial<Record<DashboardAgent["id"], DashboardAgent>>,
+) {
+  return agentCards.map((agent) => {
+    const state = agentStates[agent.id as DashboardAgent["id"]];
+
+    if (agent.id === "identity") {
+      return {
+        ...agent,
+        tagline: `Maintains your ${role} profile and growth model`,
+        purpose: `Tracks your current role in ${role}, the frontier you named (${frontier}), and the constraints that shape realistic execution.`,
+        outputs: ["Capability map", "Role graph", "Growth signals", primarySkill],
+        runtimeStatus: state?.status,
+        runtimeFocus: state?.focus,
+      };
+    }
+
+    if (agent.id === "strategy") {
+      return {
+        ...agent,
+        tagline: `Ranks the best moves from ${role} into ${frontier}`,
+        purpose: `Turns your identity signals into ranked paths, with ${frontier} and ${buildGoal} treated as live strategic bets instead of abstract interests.`,
+        runtimeStatus: state?.status,
+        runtimeFocus: state?.focus,
+      };
+    }
+
+    if (agent.id === "execution") {
+      return {
+        ...agent,
+        tagline: `Scopes ${buildGoal} into a manageable sprint`,
+        outputs: ["Sprint plan", "Task list", "Risk register", buildGoal],
+        runtimeStatus: state?.status,
+        runtimeFocus: state?.focus,
+      };
+    }
+
+    if (agent.id === "scout") {
+      return {
+        ...agent,
+        purpose: `Finds the opportunities, people, and channels most relevant to your move from ${role} toward ${frontier}.`,
+        runtimeStatus: state?.status,
+        runtimeFocus: state?.focus,
+      };
+    }
+
+    if (agent.id === "output") {
+      return {
+        ...agent,
+        outputs: ["PRD", "Pitch deck", "Launch copy", `${buildGoal} brief`],
+        runtimeStatus: state?.status,
+        runtimeFocus: state?.focus,
+      };
+    }
+
+    return {
+      ...agent,
+      runtimeStatus: state?.status,
+      runtimeFocus: state?.focus,
+    };
+  });
+}
+
 const stagger = {
   container: {
     hidden: { opacity: 0 },
@@ -139,7 +211,7 @@ const stagger = {
   },
 };
 
-function AgentCard({ agent }: { agent: typeof agentCards[0] }) {
+function AgentCard({ agent }: { agent: ReturnType<typeof buildAgentCards>[number] }) {
   const [expanded, setExpanded] = useState(false);
   const Icon = agent.icon;
 
@@ -190,6 +262,19 @@ function AgentCard({ agent }: { agent: typeof agentCards[0] }) {
         <h3 className="text-[18px] font-semibold text-white">{agent.name}</h3>
         <p className="mt-0.5 text-[12px] text-slate-500">{agent.tagline}</p>
         <p className="mt-3 text-[13px] leading-5.5 text-slate-400">{agent.purpose}</p>
+        {agent.runtimeStatus && (
+          <div className="mt-4 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-slate-600">Current state</p>
+              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                {agent.runtimeStatus}
+              </span>
+            </div>
+            {agent.runtimeFocus && (
+              <p className="mt-2 text-[12px] leading-5 text-slate-400">{agent.runtimeFocus}</p>
+            )}
+          </div>
+        )}
 
         {/* Outputs */}
         <div className="mt-4 border-t border-white/[0.06] pt-4">
@@ -247,9 +332,57 @@ function AgentCard({ agent }: { agent: typeof agentCards[0] }) {
   );
 }
 
-export default function AgentsPage() {
+export default function AgentsPage({ onNavigate }: { onNavigate?: (page: Page) => void }) {
+  const { user } = useUser();
+  const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
+  const onboardingComplete = dashboard?.onboardingComplete ?? (user?.onboarding_complete === "true");
+
+  const role = user?.role || dashboard?.currentRole || "Product builder";
+  const frontier = user?.frontier || "AI systems";
+  const buildGoal = user?.build || dashboard?.activeSprintName || "7-day MVP";
+  const primarySkill = user?.skills?.split(",")[0]?.trim() || "core strength";
+  const agentStates = Object.fromEntries(
+    (dashboard?.agentTeam ?? []).map((agent) => [agent.id, agent]),
+  ) as Partial<Record<DashboardAgent["id"], DashboardAgent>>;
+  const cards = buildAgentCards(role, frontier, buildGoal, primarySkill, agentStates);
+
+  if (onboardingComplete && isDashboardLoading && !dashboard) {
+    return (
+      <PersonalizationLoading
+        title="Loading your agent team"
+        description="Syncing agent readiness, current focus, and role-specific responsibilities."
+      />
+    );
+  }
+
   return (
     <div className="space-y-7">
+      {!onboardingComplete && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-[24px] border border-fuchsia-500/20 bg-fuchsia-500/8 p-5"
+          style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)" }}
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="pr-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-fuchsia-300">Team setup</p>
+              <p className="mt-1 text-[14px] leading-6 text-slate-300">
+                Complete onboarding so each agent gets role-specific goals, readiness scoring, and live focus states.
+              </p>
+            </div>
+            <button
+              data-testid="button-agents-complete-onboarding"
+              onClick={() => onNavigate?.("onboarding")}
+              className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-300/30 bg-fuchsia-300/10 px-4 py-2 text-[13px] font-medium text-fuchsia-100 transition hover:bg-fuchsia-300/15"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Complete onboarding
+            </button>
+          </div>
+        </motion.div>
+      )}
+
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
         <div className="mb-1.5 inline-flex items-center gap-2 rounded-full border border-fuchsia-500/20 bg-fuchsia-500/8 px-3 py-1.5">
@@ -259,10 +392,56 @@ export default function AgentsPage() {
           Your human-centered AI team
         </h2>
         <p className="mt-2.5 max-w-3xl text-[14px] leading-6 text-slate-500">
-          Internally, many specialists work together. Externally, the experience feels singular,
-          composed, and directed — one voice from the Chief of Staff layer.
+          Internally, many specialists work together around your move from {role} toward {frontier}.
+          Externally, the experience stays singular and directed through the Chief of Staff layer.
         </p>
       </motion.div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, delay: 0.1 }}
+        className="grid gap-4 md:grid-cols-3"
+      >
+        {[
+          { label: "Role anchor", value: role },
+          { label: "Primary frontier", value: frontier },
+          { label: "Current mission", value: buildGoal },
+        ].map((item) => (
+          <div
+            key={item.label}
+            className="rounded-[22px] border border-white/[0.07] bg-white/[0.02] p-4"
+            style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)" }}
+          >
+            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">{item.label}</p>
+            <p className="mt-2 text-[16px] font-semibold text-white">{item.value}</p>
+          </div>
+        ))}
+      </motion.div>
+
+      {dashboard?.agentTeam?.length ? (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.16 }}
+          className="grid gap-4 xl:grid-cols-3"
+        >
+          {dashboard.agentTeam.slice(0, 3).map((agent) => (
+            <div
+              key={agent.id}
+              className="rounded-[24px] border border-white/[0.07] bg-white/[0.02] p-4.5"
+              style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)" }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[14px] font-semibold text-white">{agent.name}</p>
+                <span className="text-[12px] font-medium text-slate-300">{agent.readiness}%</span>
+              </div>
+              <p className="mt-1.5 text-[12px] text-fuchsia-300">{agent.status}</p>
+              <p className="mt-3 text-[13px] leading-5 text-slate-400">{agent.focus}</p>
+            </div>
+          ))}
+        </motion.div>
+      ) : null}
 
       {/* Cards grid */}
       <motion.div
@@ -271,7 +450,7 @@ export default function AgentsPage() {
         animate="show"
         className="grid gap-5 md:grid-cols-2 xl:grid-cols-3"
       >
-        {agentCards.map((agent) => (
+        {cards.map((agent) => (
           <AgentCard key={agent.id} agent={agent} />
         ))}
       </motion.div>

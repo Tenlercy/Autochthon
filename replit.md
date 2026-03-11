@@ -1,55 +1,73 @@
 # Repetive People
 
-A human-centered AI potential amplifier for high-tech knowledge workers. Built as a rich 3D-styled frontend application.
+A human-centered AI potential amplifier for high-tech knowledge workers. The current implementation is a React SPA backed by an Express API that personalizes the workspace from onboarding data.
 
 ## Product Vision
 
-"Most people only see the job they entered with — not the vast territory their capabilities could unlock."
+"Most people only see the job they entered with, not the adjacent territory their capabilities could unlock."
 
-Repetive People helps users start from their familiar role, then lights up adjacent paths (frontier map), organizes ideas into sprints, and surrounds the user with a coordinated AI team.
+Repetive People starts from the user's current role, maps adjacent frontier paths, turns those paths into ranked opportunities and sprints, and presents the system as one coordinated AI team.
 
-## Architecture
+## Current Architecture
 
-- **Frontend-only**: Pure React + framer-motion SPA. All state is local (no database required for MVP).
-- **Backend**: Express server serves the Vite frontend. No API routes required currently.
-- **Styling**: Tailwind CSS + framer-motion for 3D effects, glassmorphism, gradient animations.
+- **Frontend**: React + Vite SPA with Tailwind CSS and framer-motion.
+- **Backend**: Express server serving both the frontend and JSON API routes.
+- **State model**: React Query on the client; in-memory `MemStorage` on the server for the demo user profile.
+- **Personalization flow**: Onboarding writes user profile data to the API, and the dashboard derives opportunities, sprint plans, agent readiness, and profile signals from that stored profile.
 
-## Pages
+## Implemented API Surface
 
-| Page | Route | Description |
+- `GET /api/user`
+  Returns the demo user profile without the password field.
+- `POST /api/user/onboarding`
+  Persists onboarding fields and marks onboarding complete.
+- `POST /api/user/onboarding/reset`
+  Clears onboarding fields and returns the profile to the pre-intake state.
+- `GET /api/dashboard`
+  Returns computed dashboard data, including opportunities, sprints, agent team, profile summary, and supporting signals.
+
+## Product Surfaces
+
+| Surface | App page | Current behavior |
 |------|-------|-------------|
-| Command Center | `/` (home) | Dashboard: opportunities, agent team snapshot, today's move |
-| Frontier Map | `frontier` | 3D node graph of role adjacency and expansion paths |
-| My Agent Team | `agents` | 6 agent cards with expandable responsibilities |
-| Ideas | `ideas` | Idea inbox with scoring, promoting, archiving |
-| Projects | `projects` | Sprint tracker with task lists and progress bars |
-| Onboarding | `onboarding` | 4-step strategic intake questionnaire |
+| Command Center | `home` | Personalized dashboard with opportunities, today's move, and agent status |
+| Frontier Map | `frontier` | Role-adjacency graph rebuilt from onboarding role, frontier, skills, and build goal |
+| My Agent Team | `agents` | Personalized agent cards with runtime focus and readiness |
+| Ideas | `ideas` | Idea pipeline with user-aware suggestions |
+| Projects | `projects` | Sprint tracker populated from computed sprint plans |
+| Onboarding | `onboarding` | 4-step intake flow that hydrates from saved profile data |
 
-## Key Components
+## Important Files
 
-- `client/src/components/layout.tsx` — Sidebar + ambient 3D background
-- `client/src/pages/home.tsx` — Command center
-- `client/src/pages/frontier.tsx` — Interactive frontier map
-- `client/src/pages/agents.tsx` — Agent cards
-- `client/src/pages/ideas.tsx` — Idea pipeline
-- `client/src/pages/projects.tsx` — Sprint tracker
-- `client/src/pages/onboarding.tsx` — Onboarding flow
+- `client/src/hooks/use-user.ts`
+  Loads and mutates the user profile.
+- `client/src/hooks/use-dashboard.ts`
+  Loads computed dashboard data.
+- `client/src/components/personalization-loading.tsx`
+  Shared loading state for personalized surfaces.
+- `client/src/pages/onboarding.tsx`
+  Intake flow, save, reset, and post-completion redirect behavior.
+- `server/routes.ts`
+  Onboarding normalization, safe user responses, and dashboard computation.
+- `server/index.ts`
+  API logging with redaction for profile-heavy responses.
+- `server/storage.ts`
+  Demo in-memory user storage.
 
 ## Design System
 
-- **Color palette**: Deep dark slate (#020510 background), violet/fuchsia/cyan gradients
-- **Font**: Space Grotesk / Inter
-- **3D Effects**: CSS perspective, framer-motion rotateY/scale on hover, ambient glow blobs
-- **Glassmorphism**: `bg-white/[0.02-0.06]` + `backdrop-blur` throughout
+- **Palette**: Deep slate background with violet, fuchsia, cyan, emerald, and amber accents
+- **Typography**: Space Grotesk / Inter
+- **Effects**: Glassmorphism, ambient glows, and light 3D motion
 
-## Agents
+## Agent Model
 
-1. Chief of Staff — Orchestration and priority routing
-2. Identity Agent — User model and capability map
-3. Strategy Agent — Path ranking and opportunity scoring
-4. Execution PM — Sprint scoping and task management
-5. Opportunity Scout — Discovery and feed curation
-6. Output Agent — Document and artifact generation
+1. Chief of Staff: Orchestration and priority routing
+2. Identity Agent: User model and capability map
+3. Strategy Agent: Path ranking and opportunity scoring
+4. Execution PM: Sprint scoping and task management
+5. Opportunity Scout: Discovery and channel scanning
+6. Output Agent: External-facing artifacts and draft generation
 
 ## Running
 
@@ -57,4 +75,4 @@ Repetive People helps users start from their familiar role, then lights up adjac
 npm run dev
 ```
 
-Serves on port 5000. Frontend built by Vite, served by Express.
+The app serves on port 5000 in development. Production build uses `npm run build`.

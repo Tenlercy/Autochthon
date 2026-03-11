@@ -1,5 +1,11 @@
-import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+export interface UserConstraints {
+  hours?: string;
+  risk?: string;
+  working_mode?: string;
+  no_ai?: string;
+}
 
 export interface User {
   id: string;
@@ -14,11 +20,16 @@ export interface User {
   portfolio?: string;
   past_projects?: string;
   skills?: string;
-  constraints?: Record<string, any>;
+  constraints?: UserConstraints | null;
   onboarding_complete?: string;
 }
 
 export function useUser() {
+  const queryClient = useQueryClient();
+  const syncUserCache = (nextUser: User) => {
+    queryClient.setQueryData(["user"], nextUser);
+  };
+
   const { data: user, isLoading, refetch } = useQuery({
     queryKey: ["user"],
     queryFn: async () => {
@@ -37,11 +48,28 @@ export function useUser() {
         body: JSON.stringify({ data }),
       });
       if (!res.ok) throw new Error("Failed to update onboarding");
-      const updated = await res.json();
-      await refetch();
+      const updated = await res.json() as User;
+      syncUserCache(updated);
+      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       return updated;
     } catch (error) {
       console.error("Error updating onboarding:", error);
+      throw error;
+    }
+  };
+
+  const resetOnboarding = async () => {
+    try {
+      const res = await fetch("/api/user/onboarding/reset", {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error("Failed to reset onboarding");
+      const updated = await res.json() as User;
+      syncUserCache(updated);
+      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      return updated;
+    } catch (error) {
+      console.error("Error resetting onboarding:", error);
       throw error;
     }
   };
@@ -50,6 +78,7 @@ export function useUser() {
     user,
     isLoading,
     updateOnboarding,
+    resetOnboarding,
     refetch,
   };
 }

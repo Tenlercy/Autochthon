@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Lightbulb, Plus, Sparkles, ArrowUpRight, Archive, RotateCcw,
   Zap, Target, ChevronRight, Search, X
 } from "lucide-react";
+import { useDashboard } from "@/hooks/use-dashboard";
+import { useUser } from "@/hooks/use-user";
+import PersonalizationLoading from "@/components/personalization-loading";
 
 type IdeaStatus = "new" | "scored" | "sprint" | "archived";
 
@@ -17,7 +20,10 @@ interface Idea {
   horizon: string;
   color: string;
   tagColor: string;
+  source: "seeded" | "custom";
 }
+
+const IDEAS_STORAGE_KEY = "repetive-people-ideas";
 
 const initialIdeas: Idea[] = [
   {
@@ -30,6 +36,7 @@ const initialIdeas: Idea[] = [
     horizon: "7 days",
     color: "from-violet-500/20 via-transparent to-transparent",
     tagColor: "bg-violet-500/10 text-violet-300 border-violet-500/20",
+    source: "seeded",
   },
   {
     id: 2,
@@ -41,6 +48,7 @@ const initialIdeas: Idea[] = [
     horizon: "14 days",
     color: "from-cyan-500/15 via-transparent to-transparent",
     tagColor: "bg-cyan-500/10 text-cyan-300 border-cyan-500/20",
+    source: "seeded",
   },
   {
     id: 3,
@@ -52,6 +60,7 @@ const initialIdeas: Idea[] = [
     horizon: "30 days",
     color: "from-amber-500/15 via-transparent to-transparent",
     tagColor: "bg-amber-500/10 text-amber-300 border-amber-500/20",
+    source: "seeded",
   },
   {
     id: 4,
@@ -63,6 +72,7 @@ const initialIdeas: Idea[] = [
     horizon: "Unknown",
     color: "from-emerald-500/15 via-transparent to-transparent",
     tagColor: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20",
+    source: "seeded",
   },
   {
     id: 5,
@@ -74,6 +84,7 @@ const initialIdeas: Idea[] = [
     horizon: "21 days",
     color: "from-rose-500/15 via-transparent to-transparent",
     tagColor: "bg-rose-500/10 text-rose-300 border-rose-500/20",
+    source: "seeded",
   },
   {
     id: 6,
@@ -85,8 +96,140 @@ const initialIdeas: Idea[] = [
     horizon: "On hold",
     color: "from-slate-500/10 via-transparent to-transparent",
     tagColor: "bg-slate-500/10 text-slate-500 border-slate-500/20",
+    source: "seeded",
   },
 ];
+
+function isIdeaStatus(value: unknown): value is IdeaStatus {
+  return value === "new" || value === "scored" || value === "sprint" || value === "archived";
+}
+
+function isIdea(value: unknown): value is Idea {
+  if (!value || typeof value !== "object") return false;
+
+  const idea = value as Record<string, unknown>;
+
+  return (
+    typeof idea.id === "number" &&
+    typeof idea.title === "string" &&
+    typeof idea.description === "string" &&
+    isIdeaStatus(idea.status) &&
+    typeof idea.score === "number" &&
+    typeof idea.category === "string" &&
+    typeof idea.horizon === "string" &&
+    typeof idea.color === "string" &&
+    typeof idea.tagColor === "string" &&
+    (idea.source === "seeded" || idea.source === "custom")
+  );
+}
+
+function loadStoredIdeas() {
+  if (typeof window === "undefined") return initialIdeas;
+
+  try {
+    const storedIdeas = window.localStorage.getItem(IDEAS_STORAGE_KEY);
+    if (!storedIdeas) return initialIdeas;
+
+    const parsed = JSON.parse(storedIdeas);
+    if (!Array.isArray(parsed)) return initialIdeas;
+
+    const validIdeas = parsed.filter(isIdea);
+    return validIdeas.length > 0 ? validIdeas : initialIdeas;
+  } catch {
+    return initialIdeas;
+  }
+}
+
+function buildIdeasFromContext(
+  opportunities: Array<{ title: string; signal: string; horizon: string; progress: number }>,
+  role: string,
+  frontier: string,
+  buildGoal: string,
+): Idea[] {
+  const seededIdeas: Idea[] = opportunities.slice(0, 3).map((opportunity, index): Idea => {
+    const status: IdeaStatus = index === 0 ? "sprint" : "scored";
+
+    return {
+      id: index + 1,
+      title: opportunity.title,
+      description: opportunity.signal,
+      status,
+      score: Math.max(40, Math.min(96, opportunity.progress + (index === 0 ? 8 : 0))),
+      category: index === 0 ? "Sprint" : index === 1 ? "Frontier" : "Offer",
+      horizon: opportunity.horizon,
+      color: index === 0
+        ? "from-violet-500/20 via-transparent to-transparent"
+        : index === 1
+          ? "from-cyan-500/15 via-transparent to-transparent"
+          : "from-amber-500/15 via-transparent to-transparent",
+      tagColor: index === 0
+        ? "bg-violet-500/10 text-violet-300 border-violet-500/20"
+        : index === 1
+          ? "bg-cyan-500/10 text-cyan-300 border-cyan-500/20"
+          : "bg-amber-500/10 text-amber-300 border-amber-500/20",
+      source: "seeded",
+    };
+  });
+
+  return [
+    ...seededIdeas,
+    {
+      id: 101,
+      title: `Turn ${role} experience into a repeatable system asset`,
+      description: `Capture what you already do well in ${role.toLowerCase()} and turn it into a reusable workflow or service artifact.`,
+      status: "new",
+      score: 56,
+      category: "System",
+      horizon: "10 days",
+      color: "from-emerald-500/15 via-transparent to-transparent",
+      tagColor: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20",
+      source: "seeded",
+    },
+    {
+      id: 102,
+      title: `Document the path into ${frontier}`,
+      description: `Use notes, content, or lightweight artifacts to make your movement toward ${frontier} legible.`,
+      status: "new",
+      score: 49,
+      category: "Content",
+      horizon: "14 days",
+      color: "from-rose-500/15 via-transparent to-transparent",
+      tagColor: "bg-rose-500/10 text-rose-300 border-rose-500/20",
+      source: "seeded",
+    },
+    {
+      id: 103,
+      title: `De-risk ${buildGoal}`,
+      description: "Run the smallest experiment that would tell you whether this deserves a full sprint.",
+      status: "archived",
+      score: 28,
+      category: "Experiment",
+      horizon: "On hold",
+      color: "from-slate-500/10 via-transparent to-transparent",
+      tagColor: "bg-slate-500/10 text-slate-500 border-slate-500/20",
+      source: "seeded",
+    },
+  ];
+}
+
+function mergeSeededIdeas(previousIdeas: Idea[], nextIdeas: Idea[]) {
+  const previousSeededIdeas = new Map(
+    previousIdeas.filter((idea) => idea.source === "seeded").map((idea) => [idea.id, idea]),
+  );
+  const customIdeas = previousIdeas.filter((idea) => idea.source === "custom");
+
+  const mergedSeededIdeas = nextIdeas.map((idea) => {
+    const previousIdea = previousSeededIdeas.get(idea.id);
+    if (!previousIdea) return idea;
+
+    return {
+      ...idea,
+      status: previousIdea.status,
+    };
+  });
+
+  return [...customIdeas, ...mergedSeededIdeas];
+}
 
 const statusConfig: Record<IdeaStatus, { label: string; color: string; bg: string }> = {
   new: { label: "New", color: "text-slate-300", bg: "bg-slate-500/10 border-slate-500/20" },
@@ -101,12 +244,49 @@ const stagger = {
 };
 
 export default function IdeasPage() {
-  const [ideas, setIdeas] = useState(initialIdeas);
+  const [ideas, setIdeas] = useState<Idea[]>(() => loadStoredIdeas());
   const [filter, setFilter] = useState<IdeaStatus | "all">("all");
   const [adding, setAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [searchQ, setSearchQ] = useState("");
+  const personalizationSignature = useRef<string | null>(null);
+  const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
+  const { user } = useUser();
+
+  const role = user?.role || dashboard?.currentRole || "Product builder";
+  const frontier = user?.frontier || "AI systems";
+  const buildGoal = user?.build || dashboard?.activeSprintName || "7-day MVP";
+  const operatingMode = dashboard?.operatingMode ?? user?.constraints?.working_mode ?? "focused written execution";
+  const primarySkill = dashboard?.primarySkill ?? user?.skills?.split(",")[0]?.trim() ?? "systems thinking";
+  const onboardingComplete = user?.onboarding_complete === "true";
+
+  useEffect(() => {
+    if (!dashboard?.opportunities) return;
+
+    const nextSignature = JSON.stringify({
+      role,
+      frontier,
+      buildGoal,
+      opportunities: dashboard.opportunities.map((opportunity) => ({
+        title: opportunity.title,
+        signal: opportunity.signal,
+        horizon: opportunity.horizon,
+        progress: opportunity.progress,
+      })),
+    });
+
+    if (personalizationSignature.current === nextSignature) return;
+
+    setIdeas((currentIdeas) =>
+      mergeSeededIdeas(currentIdeas, buildIdeasFromContext(dashboard.opportunities, role, frontier, buildGoal)),
+    );
+    personalizationSignature.current = nextSignature;
+  }, [dashboard, role, frontier, buildGoal]);
+
+  useEffect(() => {
+    window.localStorage.setItem(IDEAS_STORAGE_KEY, JSON.stringify(ideas));
+  }, [ideas]);
 
   const filtered = ideas.filter((i) => {
     const matchStatus = filter === "all" || i.status === filter;
@@ -129,15 +309,16 @@ export default function IdeasPage() {
       horizon: "TBD",
       color: "from-violet-500/15 via-transparent to-transparent",
       tagColor: "bg-violet-500/10 text-violet-300 border-violet-500/20",
+      source: "custom",
     };
-    setIdeas([newIdea, ...ideas]);
+    setIdeas((currentIdeas) => [newIdea, ...currentIdeas]);
     setNewTitle("");
     setNewDesc("");
     setAdding(false);
   }
 
   function promoteIdea(id: number) {
-    setIdeas(ideas.map((i) => {
+    setIdeas((currentIdeas) => currentIdeas.map((i) => {
       if (i.id !== id) return i;
       const next: IdeaStatus =
         i.status === "new" ? "scored" : i.status === "scored" ? "sprint" : i.status;
@@ -146,11 +327,11 @@ export default function IdeasPage() {
   }
 
   function archiveIdea(id: number) {
-    setIdeas(ideas.map((i) => (i.id === id ? { ...i, status: "archived" } : i)));
+    setIdeas((currentIdeas) => currentIdeas.map((i) => (i.id === id ? { ...i, status: "archived" } : i)));
   }
 
   function reviveIdea(id: number) {
-    setIdeas(ideas.map((i) => (i.id === id ? { ...i, status: "new" } : i)));
+    setIdeas((currentIdeas) => currentIdeas.map((i) => (i.id === id ? { ...i, status: "new" } : i)));
   }
 
   const counts = {
@@ -160,6 +341,15 @@ export default function IdeasPage() {
     sprint: ideas.filter((i) => i.status === "sprint").length,
     archived: ideas.filter((i) => i.status === "archived").length,
   };
+
+  if (onboardingComplete && isDashboardLoading && !dashboard) {
+    return (
+      <PersonalizationLoading
+        title="Loading your idea pipeline"
+        description="Seeding the inbox from your role, frontier, and active sprint before ideas render."
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -172,8 +362,18 @@ export default function IdeasPage() {
             </div>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white">Your idea pipeline</h2>
             <p className="mt-2 text-[14px] leading-6 text-slate-500">
-              Every idea enters raw, gets scored, and either becomes a sprint or gets archived.
+              Ideas are seeded from your role, frontier, and active build so the inbox starts aligned instead of generic.
             </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[role, frontier, primarySkill, operatingMode].map((signal) => (
+                <span
+                  key={signal}
+                  className="rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-1 text-[12px] text-slate-300"
+                >
+                  {signal}
+                </span>
+              ))}
+            </div>
           </div>
           <button
             data-testid="button-add-idea"
