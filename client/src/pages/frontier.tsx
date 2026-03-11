@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { Zap, Lock, ChevronRight, Eye, EyeOff, Sparkles } from "lucide-react";
 import { useDashboard } from "@/hooks/use-dashboard";
-import { useUser } from "@/hooks/use-user";
+import { useProjects } from "@/hooks/use-projects";
+import { isOnboardingComplete, useUser } from "@/hooks/use-user";
 import PersonalizationLoading from "@/components/personalization-loading";
 
-type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
+type Page = "home" | "frontier" | "identity" | "onboarding" | "agents" | "ideas" | "projects" | "artifacts" | "reviews";
 
 const edges = [
   { from: "current", to: "ai-builder", color: "rgba(34,211,238,0.5)" },
@@ -198,15 +199,17 @@ function FrontierNode({
 export default function FrontierPage({ onNavigate }: { onNavigate?: (page: Page) => void }) {
   const [selected, setSelected] = useState<string | null>("current");
   const [showLocked, setShowLocked] = useState(true);
+  const [launchMessage, setLaunchMessage] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const { user } = useUser();
   const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
+  const { createAutopilotSprint, isSaving } = useProjects();
 
   const role = user?.role || dashboard?.currentRole || "Product builder";
   const frontier = user?.frontier || "AI systems";
   const primarySkill = user?.skills?.split(",")[0]?.trim() || "core strength";
   const buildGoal = user?.build || dashboard?.activeSprintName || "7-day MVP";
-  const onboardingComplete = user?.onboarding_complete === "true";
+  const onboardingComplete = isOnboardingComplete(user);
   const nodes = buildNodes(role, frontier, primarySkill, buildGoal, onboardingComplete);
 
   const selectedNode = nodes.find((n) => n.id === selected);
@@ -218,12 +221,29 @@ export default function FrontierPage({ onNavigate }: { onNavigate?: (page: Page)
     setSelected("current");
   }, [selectedNode, showLocked]);
 
-  function handleExploreSelectedNode() {
+  async function handleExploreSelectedNode() {
     if (!selectedNode) return;
 
     if (!selectedNode.unlocked) {
       onNavigate?.("onboarding");
       return;
+    }
+
+    if (selectedNode.id !== "current" && selectedNode.id !== "venture") {
+      try {
+        setLaunchMessage("Autopilot is drafting and activating a sprint for this path.");
+        await createAutopilotSprint({
+          targetId: selectedNode.id,
+          targetTitle: selectedNode.title,
+          targetWhy: selectedNode.why,
+        });
+        setLaunchMessage(`Autopilot activated a sprint for ${selectedNode.title}.`);
+        onNavigate?.("projects");
+        return;
+      } catch (error) {
+        setLaunchMessage("Could not launch autopilot for this path.");
+        return;
+      }
     }
 
     const destinationByNode: Record<string, Page> = {
@@ -239,17 +259,18 @@ export default function FrontierPage({ onNavigate }: { onNavigate?: (page: Page)
     onNavigate?.(destinationByNode[selectedNode.id] ?? "home");
   }
 
-  const exploreLabel = !selectedNode
-    ? "Select a path"
-    : !selectedNode.unlocked
-      ? "Complete onboarding to unlock"
-      : selectedNode.id === "venture"
-        ? "Open agent team"
-        : selectedNode.id === "current"
-          ? "Return to command center"
-          : selectedNode.id === "advisor" || selectedNode.id === "content"
-            ? "Open idea pipeline"
-            : "Open sprint workspace";
+  let exploreLabel = "Select a path";
+  if (selectedNode) {
+    if (!selectedNode.unlocked) {
+      exploreLabel = "Complete onboarding to unlock";
+    } else if (selectedNode.id !== "current" && selectedNode.id !== "venture") {
+      exploreLabel = "Launch autopilot sprint";
+    } else if (selectedNode.id === "venture") {
+      exploreLabel = "Open agent team";
+    } else {
+      exploreLabel = "Return to command center";
+    }
+  }
 
   if (onboardingComplete && isDashboardLoading && !dashboard) {
     return (
@@ -468,10 +489,11 @@ export default function FrontierPage({ onNavigate }: { onNavigate?: (page: Page)
                 <button
                   data-testid={`button-explore-${selectedNode.id}`}
                   onClick={handleExploreSelectedNode}
+                  disabled={isSaving}
                   className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 py-3 text-[13px] font-semibold text-white transition hover:opacity-90"
                 >
                   <Sparkles className="h-4 w-4" />
-                  {exploreLabel}
+                  {isSaving ? "Launching..." : exploreLabel}
                 </button>
               )}
               {!selectedNode.unlocked && (
@@ -498,7 +520,7 @@ export default function FrontierPage({ onNavigate }: { onNavigate?: (page: Page)
           >
             <p className="mb-2 text-[13px] font-semibold text-white">Current signal</p>
             <p className="text-[13px] leading-6 text-slate-400">
-              {dashboard?.nextAction || `Use ${buildGoal} as the proof point that unlocks more of the map.`}
+              {launchMessage || dashboard?.nextAction || `Use ${buildGoal} as the proof point that unlocks more of the map.`}
             </p>
           </div>
 

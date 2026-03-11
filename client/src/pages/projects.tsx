@@ -14,31 +14,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useDashboard } from "@/hooks/use-dashboard";
-import { useUser } from "@/hooks/use-user";
+import { useProjects } from "@/hooks/use-projects";
+import { isOnboardingComplete, useUser } from "@/hooks/use-user";
 import PersonalizationLoading from "@/components/personalization-loading";
+import type { Sprint, TaskStatus } from "@shared/projects";
 
-type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
-type TaskStatus = "done" | "active" | "pending" | "blocked";
-
-interface Task {
-  id: number;
-  label: string;
-  status: TaskStatus;
-  owner: string;
-}
-
-interface Sprint {
-  id: number;
-  name: string;
-  description: string;
-  status: "active" | "upcoming" | "completed";
-  progress: number;
-  daysLeft: number;
-  output: string;
-  gradient: string;
-  glow: string;
-  tasks: Task[];
-}
+type Page = "home" | "frontier" | "identity" | "onboarding" | "agents" | "ideas" | "projects" | "artifacts" | "reviews";
 
 const defaultSprints: Sprint[] = [
   {
@@ -108,7 +89,22 @@ const stagger = {
   item: { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.4 } } },
 };
 
-function SprintCard({ sprint }: { sprint: Sprint }) {
+const nextTaskStatus: Record<TaskStatus, TaskStatus> = {
+  pending: "active",
+  active: "done",
+  done: "blocked",
+  blocked: "pending",
+};
+
+function SprintCard({
+  sprint,
+  onAdvanceTask,
+  isSaving,
+}: {
+  sprint: Sprint;
+  onAdvanceTask: (sprintId: number, taskId: number, status: TaskStatus) => void;
+  isSaving: boolean;
+}) {
   const [open, setOpen] = useState(sprint.status === "active");
   const doneTasks = sprint.tasks.filter((t) => t.status === "done").length;
 
@@ -147,6 +143,11 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
                 <p className="mt-0.5 text-[13px] text-slate-500">{sprint.description}</p>
               </div>
               <div className="flex items-center gap-2">
+                {sprint.source === "autopilot" && (
+                  <span className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-medium text-cyan-300">
+                    Autopilot
+                  </span>
+                )}
                 <span
                   className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
                     sprint.status === "active"
@@ -231,6 +232,14 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
                       >
                         {task.label}
                       </p>
+                      <button
+                        data-testid={`advance-task-${sprint.id}-${task.id}`}
+                        onClick={() => onAdvanceTask(sprint.id, task.id, nextTaskStatus[task.status])}
+                        disabled={isSaving}
+                        className="rounded-lg border border-white/[0.06] bg-white/[0.03] px-2 py-1 text-[10px] uppercase tracking-wide text-slate-400 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {task.status === "pending" ? "Start" : task.status === "active" ? "Done" : task.status === "done" ? "Block" : "Reset"}
+                      </button>
                       <span className="text-[11px] text-slate-600">{task.owner}</span>
                     </div>
                   );
@@ -246,14 +255,19 @@ function SprintCard({ sprint }: { sprint: Sprint }) {
 
 export default function ProjectsPage({ onNavigate }: { onNavigate?: (page: Page) => void }) {
   const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
+  const { data: projects, isLoading: isProjectsLoading, updateTask, isSaving } = useProjects();
   const { user } = useUser();
 
-  const onboardingComplete = user?.onboarding_complete === "true";
+  const onboardingComplete = isOnboardingComplete(user);
   const activeSprintName = dashboard?.activeSprintName || "7-day MVP";
   const buildGoal = user?.build || activeSprintName;
   const frontier = user?.frontier || "AI systems";
   const hoursLabel = dashboard?.hoursLabel ?? user?.constraints?.hours ?? "6-8 hours this week";
-  const sprints: Sprint[] = Array.isArray(dashboard?.sprints) ? dashboard.sprints : defaultSprints;
+  const sprints: Sprint[] = Array.isArray(projects) && projects.length > 0
+    ? projects
+    : Array.isArray(dashboard?.sprints)
+      ? dashboard.sprints
+      : defaultSprints;
   const totalTasks = sprints.reduce((sum, sprint) => sum + sprint.tasks.length, 0);
   const completedTasks = sprints.reduce(
     (sum, sprint) => sum + sprint.tasks.filter((task) => task.status === "done").length,
@@ -262,7 +276,7 @@ export default function ProjectsPage({ onNavigate }: { onNavigate?: (page: Page)
   const activeSprints = sprints.filter((sprint) => sprint.status === "active").length;
   const upcomingSprints = sprints.filter((sprint) => sprint.status === "upcoming").length;
 
-  if (onboardingComplete && isDashboardLoading && !dashboard) {
+  if (onboardingComplete && (isDashboardLoading || isProjectsLoading) && !dashboard && !projects) {
     return (
       <PersonalizationLoading
         title="Loading your sprint workspace"
@@ -314,11 +328,11 @@ export default function ProjectsPage({ onNavigate }: { onNavigate?: (page: Page)
           </div>
           <button
             data-testid="button-new-sprint"
-            onClick={() => onNavigate?.("ideas")}
+            onClick={() => onNavigate?.("frontier")}
             className="shrink-0 flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5 text-[13px] font-medium text-slate-300 transition hover:border-white/15 hover:text-white"
           >
             <Plus className="h-4 w-4" />
-            New sprint
+            Launch autopilot
           </button>
         </div>
       </motion.div>
@@ -357,7 +371,14 @@ export default function ProjectsPage({ onNavigate }: { onNavigate?: (page: Page)
 
       <motion.div variants={stagger.container} initial="hidden" animate="show" className="space-y-5">
         {sprints.map((sprint) => (
-          <SprintCard key={sprint.id} sprint={sprint} />
+          <SprintCard
+            key={sprint.id}
+            sprint={sprint}
+            isSaving={isSaving}
+            onAdvanceTask={(sprintId, taskId, status) => {
+              void updateTask({ sprintId, taskId, status });
+            }}
+          />
         ))}
       </motion.div>
     </div>

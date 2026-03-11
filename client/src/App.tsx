@@ -3,21 +3,25 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import ThemeProvider from "@/components/theme-provider";
 import Layout from "@/components/layout";
 import HomePage from "@/pages/home";
 import FrontierPage from "@/pages/frontier";
+import IdentityPage from "@/pages/identity";
 import AgentsPage from "@/pages/agents";
 import IdeasPage from "@/pages/ideas";
 import ProjectsPage from "@/pages/projects";
+import ArtifactsPage from "@/pages/artifacts";
+import ReviewsPage from "@/pages/reviews";
 import OnboardingPage from "@/pages/onboarding";
-import { useUser } from "@/hooks/use-user";
+import { isOnboardingComplete, useUser } from "@/hooks/use-user";
 
-type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
+type Page = "home" | "frontier" | "identity" | "onboarding" | "agents" | "ideas" | "projects" | "artifacts" | "reviews";
 
 function InitialLoadingState() {
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#020510] px-6 text-white"
+      className="app-theme-frame relative flex min-h-screen items-center justify-center overflow-hidden bg-[#020510] px-6 text-white"
       style={{ fontFamily: "'Space Grotesk', 'Inter', sans-serif" }}
     >
       <div className="pointer-events-none absolute inset-0">
@@ -32,7 +36,7 @@ function InitialLoadingState() {
             </div>
           </div>
           <div>
-            <p className="text-sm font-semibold text-white">Repetive People</p>
+            <p className="text-sm font-semibold text-white">Autochthon V1.0</p>
             <p className="text-xs text-slate-500">Loading your command system</p>
           </div>
         </div>
@@ -50,7 +54,7 @@ function InitialLoadingState() {
 function AppShell() {
   const [page, setPage] = useState<Page>("home");
   const { user, isLoading } = useUser();
-  const onboardingComplete = user?.onboarding_complete === "true";
+  const onboardingComplete = isOnboardingComplete(user);
 
   useEffect(() => {
     if (!isLoading && !onboardingComplete && page !== "onboarding") {
@@ -66,9 +70,12 @@ function AppShell() {
     <Layout page={page} setPage={setPage}>
       {page === "home" && <HomePage onNavigate={setPage} />}
       {page === "frontier" && <FrontierPage onNavigate={setPage} />}
+      {page === "identity" && <IdentityPage onNavigate={setPage} />}
       {page === "agents" && <AgentsPage onNavigate={setPage} />}
       {page === "ideas" && <IdeasPage />}
       {page === "projects" && <ProjectsPage onNavigate={setPage} />}
+      {page === "artifacts" && <ArtifactsPage onNavigate={setPage} />}
+      {page === "reviews" && <ReviewsPage onNavigate={setPage} />}
       {page === "onboarding" && <OnboardingPage onNavigate={setPage} />}
     </Layout>
   );
@@ -77,10 +84,12 @@ function AppShell() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <AppShell />
-      </TooltipProvider>
+      <ThemeProvider>
+        <TooltipProvider>
+          <Toaster />
+          <AppShell />
+        </TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

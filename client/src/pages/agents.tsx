@@ -5,10 +5,10 @@ import {
   Star, ChevronDown, ChevronUp, Zap, ArrowRight
 } from "lucide-react";
 import { type DashboardAgent, useDashboard } from "@/hooks/use-dashboard";
-import { useUser } from "@/hooks/use-user";
+import { isOnboardingComplete, useUser } from "@/hooks/use-user";
 import PersonalizationLoading from "@/components/personalization-loading";
 
-type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
+type Page = "home" | "frontier" | "identity" | "onboarding" | "agents" | "ideas" | "projects" | "artifacts" | "reviews";
 
 const agentCards = [
   {
@@ -335,7 +335,7 @@ function AgentCard({ agent }: { agent: ReturnType<typeof buildAgentCards>[number
 export default function AgentsPage({ onNavigate }: { onNavigate?: (page: Page) => void }) {
   const { user } = useUser();
   const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
-  const onboardingComplete = dashboard?.onboardingComplete ?? (user?.onboarding_complete === "true");
+  const onboardingComplete = dashboard?.onboardingComplete ?? isOnboardingComplete(user);
 
   const role = user?.role || dashboard?.currentRole || "Product builder";
   const frontier = user?.frontier || "AI systems";

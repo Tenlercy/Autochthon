@@ -166,12 +166,79 @@
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  html.light {
+    color-scheme: light;
+  }
+
   * {
     @apply border-border;
   }
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+  }
+}
+
+@layer components {
+  .app-theme-frame {
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  .app-theme-panel {
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+  }
+
+  html.light .app-theme-frame {
+    background:
+      radial-gradient(circle at top left, rgba(14, 165, 233, 0.14), transparent 28%),
+      radial-gradient(circle at top right, rgba(245, 158, 11, 0.12), transparent 24%),
+      linear-gradient(180deg, #f8f5ee 0%, #efe9dc 100%) !important;
+    color: #142033;
+  }
+
+  html.light .app-theme-frame [class*="text-white"] {
+    color: #142033 !important;
+  }
+
+  html.light .app-theme-frame [class*="text-slate-300"] {
+    color: #334155 !important;
+  }
+
+  html.light .app-theme-frame [class*="text-slate-400"] {
+    color: #475569 !important;
+  }
+
+  html.light .app-theme-frame [class*="text-slate-500"] {
+    color: #64748b !important;
+  }
+
+  html.light .app-theme-frame [class*="text-slate-600"],
+  html.light .app-theme-frame [class*="text-slate-700"] {
+    color: #94a3b8 !important;
+  }
+
+  html.light .app-theme-frame [class*="bg-black/"] {
+    background-color: rgba(255, 255, 255, 0.72) !important;
+  }
+
+  html.light .app-theme-frame [class*="bg-white/"] {
+    background-color: rgba(15, 23, 42, 0.045) !important;
+  }
+
+  html.light .app-theme-frame [class*="border-white/"] {
+    border-color: rgba(15, 23, 42, 0.12) !important;
+  }
+
+  html.light .app-theme-frame [class*="shadow-violet-500"] {
+    box-shadow: 0 10px 24px rgba(56, 189, 248, 0.14) !important;
+  }
+
+  html.light .app-theme-frame .bg-\[\#020510\] {
+    background: transparent !important;
   }
 }
 

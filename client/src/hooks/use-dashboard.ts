@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Artifact } from "@shared/artifacts";
+import type { Review } from "@shared/reviews";
 
 export interface DashboardOpportunity {
   title: string;
@@ -54,6 +56,8 @@ export interface DashboardData {
   hoursLabel: string;
   riskLabel: string;
   operatingMode: string;
+  recentArtifacts: Artifact[];
+  recentReviews: Review[];
 }
 
 export function useDashboard() {

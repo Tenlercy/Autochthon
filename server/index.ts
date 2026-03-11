@@ -42,6 +42,10 @@ function sanitizeApiLogBody(path: string, body: unknown) {
     return { redacted: true, resource: "user" };
   }
 
+  if (path === "/api/identity") {
+    return { redacted: true, resource: "identity" };
+  }
+
   if (path === "/api/user/onboarding") {
     return { redacted: true, resource: "onboarding-update" };
   }
@@ -62,6 +66,38 @@ function sanitizeApiLogBody(path: string, body: unknown) {
       opportunities: Array.isArray(dashboard.opportunities) ? dashboard.opportunities.length : undefined,
       sprints: Array.isArray(dashboard.sprints) ? dashboard.sprints.length : undefined,
       agentTeam: Array.isArray(dashboard.agentTeam) ? dashboard.agentTeam.length : undefined,
+    };
+  }
+
+  if (path === "/api/ideas") {
+    return {
+      redacted: true,
+      resource: "ideas",
+      count: Array.isArray(body) ? body.length : undefined,
+    };
+  }
+
+  if (path === "/api/projects") {
+    return {
+      redacted: true,
+      resource: "projects",
+      count: Array.isArray(body) ? body.length : undefined,
+    };
+  }
+
+  if (path === "/api/artifacts") {
+    return {
+      redacted: true,
+      resource: "artifacts",
+      count: Array.isArray(body) ? body.length : undefined,
+    };
+  }
+
+  if (path === "/api/reviews") {
+    return {
+      redacted: true,
+      resource: "reviews",
+      count: Array.isArray(body) ? body.length : undefined,
     };
   }
 

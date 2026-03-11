@@ -6,7 +6,7 @@ import {
   Globe, Star
 } from "lucide-react";
 import { type DashboardAgent, type DashboardOpportunity, useDashboard } from "@/hooks/use-dashboard";
-import { useUser } from "@/hooks/use-user";
+import { isOnboardingComplete, useUser } from "@/hooks/use-user";
 import PersonalizationLoading from "@/components/personalization-loading";
 
 const stagger = {
@@ -86,7 +86,7 @@ const agentColorById: Record<DashboardAgent["id"], string> = {
   output: "bg-rose-500",
 };
 
-export default function HomePage({ onNavigate }: { onNavigate?: (page: "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects") => void }) {
+export default function HomePage({ onNavigate }: { onNavigate?: (page: "home" | "frontier" | "identity" | "onboarding" | "agents" | "ideas" | "projects" | "artifacts" | "reviews") => void }) {
   const [activeOpp, setActiveOpp] = useState(0);
   const { data: dashboard, isLoading: isDashboardLoading } = useDashboard();
   const { user } = useUser();
@@ -97,7 +97,7 @@ export default function HomePage({ onNavigate }: { onNavigate?: (page: "home" | 
   const activeSprintName = dashboard?.activeSprintName ?? "7-day MVP";
   const nextAction = dashboard?.nextAction ?? "Choose one opportunity and convert it into a tight 7-day sprint.";
   const profileSummary = dashboard?.profileSummary ?? "Your AI team is ready to turn your role into adjacent opportunities.";
-  const onboardingComplete = dashboard?.onboardingComplete ?? (user?.onboarding_complete === "true");
+  const onboardingComplete = dashboard?.onboardingComplete ?? isOnboardingComplete(user);
   const frontier = user?.frontier ?? "AI systems";
   const buildGoal = user?.build ?? activeSprintName;
   const primarySkill = dashboard?.primarySkill ?? user?.skills?.split(",")[0]?.trim() ?? "Systems thinking";
@@ -439,7 +439,7 @@ export default function HomePage({ onNavigate }: { onNavigate?: (page: "home" | 
                   : "Most people only see the job they entered with, not the nearby territory their capabilities could unlock."}
               </p>
               <p className="mt-3 text-[11px] text-slate-600">
-                {onboardingComplete ? "Personalized from your intake" : "Repetive People manifesto"}
+                {onboardingComplete ? "Personalized from your intake" : "Autochthon V1.0 manifesto"}
               </p>
             </div>
           </Card3D>

@@ -2,12 +2,13 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Home, Compass, Sparkles, Users, Lightbulb, Rocket, ChevronRight,
-  Zap, Activity, Menu, X
+  Zap, Activity, Menu, X, FileText, ClipboardCheck, Moon, Sun
 } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useDashboard } from "@/hooks/use-dashboard";
-import { useUser } from "@/hooks/use-user";
+import { isOnboardingComplete, useUser } from "@/hooks/use-user";
 
-type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
+type Page = "home" | "frontier" | "identity" | "onboarding" | "agents" | "ideas" | "projects" | "artifacts" | "reviews";
 
 interface LayoutProps {
   page: Page;
@@ -17,10 +18,13 @@ interface LayoutProps {
 
 const navItems = [
   { key: "home" as Page, label: "Command Center", icon: Home, color: "text-violet-400" },
+  { key: "identity" as Page, label: "Identity", icon: Sparkles, color: "text-cyan-300" },
   { key: "frontier" as Page, label: "Frontier Map", icon: Compass, color: "text-cyan-400" },
   { key: "agents" as Page, label: "My Agent Team", icon: Users, color: "text-fuchsia-400" },
   { key: "ideas" as Page, label: "Ideas", icon: Lightbulb, color: "text-amber-400" },
   { key: "projects" as Page, label: "Projects", icon: Rocket, color: "text-emerald-400" },
+  { key: "artifacts" as Page, label: "Artifacts", icon: FileText, color: "text-sky-400" },
+  { key: "reviews" as Page, label: "Reviews", icon: ClipboardCheck, color: "text-rose-300" },
   { key: "onboarding" as Page, label: "Onboarding", icon: Sparkles, color: "text-rose-400" },
 ];
 
@@ -52,10 +56,12 @@ function ParticleField() {
 
 export default function Layout({ page, setPage, children }: LayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const { data: dashboard } = useDashboard();
   const { user } = useUser();
+  const { resolvedTheme, setTheme } = useTheme();
 
-  const onboardingComplete = user?.onboarding_complete === "true";
+  const onboardingComplete = isOnboardingComplete(user);
   const opportunityCount = Array.isArray(dashboard?.opportunities) ? dashboard.opportunities.length : 3;
   const sprintCount = Array.isArray(dashboard?.sprints)
     ? dashboard.sprints.filter((sprint) => sprint.status === "active").length
@@ -72,8 +78,14 @@ export default function Layout({ page, setPage, children }: LayoutProps) {
     setMobileOpen(false);
   }, [page]);
 
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isDark = !mounted || resolvedTheme !== "light";
+
   return (
-    <div className="relative flex min-h-screen overflow-hidden bg-[#020510] text-white" style={{ fontFamily: "'Space Grotesk', 'Inter', sans-serif" }}>
+    <div className="app-theme-frame relative flex min-h-screen overflow-hidden bg-[#020510] text-white" style={{ fontFamily: "'Space Grotesk', 'Inter', sans-serif" }}>
       {/* Ambient background glow */}
       <div className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute -top-32 -left-32 h-96 w-96 rounded-full bg-violet-600/20 blur-[120px]" />
@@ -122,19 +134,30 @@ export default function Layout({ page, setPage, children }: LayoutProps) {
 
         {/* Logo */}
         <div className="relative px-6 pt-7 pb-6">
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <div className="h-9 w-9 rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 p-[1.5px] shadow-lg shadow-violet-500/30">
-                <div className="flex h-full w-full items-center justify-center rounded-[14px] bg-black/80">
-                  <Zap className="h-4 w-4 text-white" />
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <div className="h-9 w-9 rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 p-[1.5px] shadow-lg shadow-violet-500/30">
+                  <div className="flex h-full w-full items-center justify-center rounded-[14px] bg-black/80">
+                    <Zap className="h-4 w-4 text-white" />
+                  </div>
                 </div>
+                <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-400 opacity-30 blur-md" />
               </div>
-              <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-400 opacity-30 blur-md" />
+              <div>
+                <h1 className="text-[15px] font-semibold tracking-tight text-white">Autochthon V1.0</h1>
+                <p className="text-[11px] text-slate-500">Potential amplifier</p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-[15px] font-semibold tracking-tight text-white">Repetive People</h1>
-              <p className="text-[11px] text-slate-500">Potential amplifier</p>
-            </div>
+            <button
+              type="button"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+              className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              data-testid="button-theme-toggle"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
           </div>
           <div className="mt-5 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
         </div>

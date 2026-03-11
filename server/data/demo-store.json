@@ -1,0 +1,225 @@
+{
+  "users": [
+    {
+      "username": "demo",
+      "password": "3857fe92-c071-49e3-8cd9-3f3e47331479",
+      "onboarding_complete": true,
+      "id": "48907a47-858d-4ec6-b56d-5bcef9892c40",
+      "role": null,
+      "years": null,
+      "domain": null,
+      "self_desc": null,
+      "become": null,
+      "build": null,
+      "frontier": null,
+      "portfolio": null,
+      "past_projects": null,
+      "skills": null,
+      "constraints": null
+    }
+  ],
+  "ideasByUsername": {
+    "demo": [
+      {
+        "id": 1,
+        "title": "Launch an AI workflow copilot MVP",
+        "description": "Strong match for your Product builder background and stated build ambition in high-tech knowledge work.",
+        "status": "sprint",
+        "score": 92,
+        "category": "Sprint",
+        "horizon": "7-day sprint",
+        "color": "from-violet-500/20 via-transparent to-transparent",
+        "tagColor": "bg-violet-500/10 text-violet-300 border-violet-500/20",
+        "source": "seeded"
+      },
+      {
+        "id": 2,
+        "title": "Explore AI systems as your next frontier",
+        "description": "This extends your current role toward AI systems without forcing a full identity jump.",
+        "status": "scored",
+        "score": 61,
+        "category": "Frontier",
+        "horizon": "14-day exploration",
+        "color": "from-cyan-500/15 via-transparent to-transparent",
+        "tagColor": "bg-cyan-500/10 text-cyan-300 border-cyan-500/20",
+        "source": "seeded"
+      },
+      {
+        "id": 3,
+        "title": "Package your expertise into a lightweight studio offer",
+        "description": "There is a viable advisory or productized-service path if you want revenue before software scale.",
+        "status": "scored",
+        "score": 40,
+        "category": "Offer",
+        "horizon": "30-day validation",
+        "color": "from-amber-500/15 via-transparent to-transparent",
+        "tagColor": "bg-amber-500/10 text-amber-300 border-amber-500/20",
+        "source": "seeded"
+      },
+      {
+        "id": 101,
+        "title": "Turn Product builder experience into a repeatable system asset",
+        "description": "Capture what you already do well in product builder and turn it into a reusable workflow or service artifact.",
+        "status": "new",
+        "score": 56,
+        "category": "System",
+        "horizon": "10 days",
+        "color": "from-emerald-500/15 via-transparent to-transparent",
+        "tagColor": "bg-emerald-500/10 text-emerald-300 border-emerald-500/20",
+        "source": "seeded"
+      },
+      {
+        "id": 102,
+        "title": "Document the path into AI systems",
+        "description": "Use notes, content, or lightweight artifacts to make your movement toward AI systems legible.",
+        "status": "new",
+        "score": 49,
+        "category": "Content",
+        "horizon": "14 days",
+        "color": "from-rose-500/15 via-transparent to-transparent",
+        "tagColor": "bg-rose-500/10 text-rose-300 border-rose-500/20",
+        "source": "seeded"
+      },
+      {
+        "id": 103,
+        "title": "De-risk 7-day MVP",
+        "description": "Run the smallest experiment that would tell you whether this deserves a full sprint.",
+        "status": "archived",
+        "score": 28,
+        "category": "Experiment",
+        "horizon": "On hold",
+        "color": "from-slate-500/10 via-transparent to-transparent",
+        "tagColor": "bg-slate-500/10 text-slate-500 border-slate-500/20",
+        "source": "seeded"
+      }
+    ]
+  },
+  "sprintsByUsername": {
+    "demo": [
+      {
+        "id": 1,
+        "name": "7-day MVP",
+        "description": "Translate \"Launch an AI workflow copilot MVP\" into a tight one-week sprint that fits 6-8 hours this week and favors focused written execution.",
+        "status": "active",
+        "progress": 33,
+        "daysLeft": 7,
+        "output": "Sprint brief + first shippable asset",
+        "gradient": "from-violet-600 via-fuchsia-500 to-cyan-500",
+        "glow": "rgba(139,92,246,0.25)",
+        "tasks": [
+          {
+            "id": 1,
+            "label": "Define the narrowest version of \"Launch an AI workflow copilot MVP\" you can ship in 7 days",
+            "status": "done",
+            "owner": "Strategy Agent"
+          },
+          {
+            "id": 2,
+            "label": "Write a user brief anchored in your Product builder background",
+            "status": "active",
+            "owner": "Identity Agent"
+          },
+          {
+            "id": 3,
+            "label": "Create the first asset using your core strength as the wedge",
+            "status": "active",
+            "owner": "You"
+          },
+          {
+            "id": 4,
+            "label": "Draft launch copy and positioning for a medium-risk test",
+            "status": "pending",
+            "owner": "Output Agent"
+          },
+          {
+            "id": 5,
+            "label": "Schedule one feedback loop that fits 6-8 hours this week",
+            "status": "pending",
+            "owner": "Execution PM"
+          },
+          {
+            "id": 6,
+            "label": "Approve the sprint brief before agents generate more outputs",
+            "status": "pending",
+            "owner": "You"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Explore AI systems",
+        "description": "Run a lightweight exploration sprint to test whether AI systems is the right adjacent path from Product builder.",
+        "status": "upcoming",
+        "progress": 0,
+        "daysLeft": 14,
+        "output": "Frontier experiment memo",
+        "gradient": "from-cyan-500 to-sky-600",
+        "glow": "rgba(34,211,238,0.2)",
+        "tasks": [
+          {
+            "id": 7,
+            "label": "Define one concrete bet inside AI systems",
+            "status": "pending",
+            "owner": "Strategy Agent"
+          },
+          {
+            "id": 8,
+            "label": "Identify two people or products already winning in that space",
+            "status": "pending",
+            "owner": "Opportunity Scout"
+          },
+          {
+            "id": 9,
+            "label": "Score the path against your stated constraints and 6-8 hours this week",
+            "status": "pending",
+            "owner": "Execution PM"
+          },
+          {
+            "id": 10,
+            "label": "Write a keep/pivot recommendation memo",
+            "status": "pending",
+            "owner": "Output Agent"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Package your core strength",
+        "description": "Turn your core strength into a lightweight offer or repeatable artifact that compounds your main build.",
+        "status": "upcoming",
+        "progress": 0,
+        "daysLeft": 30,
+        "output": "Offer draft + validation target",
+        "gradient": "from-amber-400 to-orange-500",
+        "glow": "rgba(251,191,36,0.2)",
+        "tasks": [
+          {
+            "id": 11,
+            "label": "Describe the transformation buyers get from your core strength",
+            "status": "pending",
+            "owner": "You"
+          },
+          {
+            "id": 12,
+            "label": "Draft a one-page offer with clear scope and boundaries",
+            "status": "pending",
+            "owner": "Output Agent"
+          },
+          {
+            "id": 13,
+            "label": "Pick 10 warm contacts or channels for validation",
+            "status": "pending",
+            "owner": "Opportunity Scout"
+          },
+          {
+            "id": 14,
+            "label": "Run a small demand test before expanding scope",
+            "status": "pending",
+            "owner": "Execution PM"
+          }
+        ]
+      }
+    ]
+  },
+  "nextIdeaId": 1000
+}

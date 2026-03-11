@@ -1,11 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-
-export interface UserConstraints {
-  hours?: string;
-  risk?: string;
-  working_mode?: string;
-  no_ai?: string;
-}
+import type { UserConstraints } from "@shared/identity";
 
 export interface User {
   id: string;
@@ -20,8 +14,13 @@ export interface User {
   portfolio?: string;
   past_projects?: string;
   skills?: string;
+  identity_profile?: Record<string, unknown> | null;
   constraints?: UserConstraints | null;
-  onboarding_complete?: string;
+  onboarding_complete?: boolean | string | null;
+}
+
+export function isOnboardingComplete(user?: Pick<User, "onboarding_complete"> | null) {
+  return user?.onboarding_complete === true || user?.onboarding_complete === "true";
 }
 
 export function useUser() {
@@ -58,6 +57,20 @@ export function useUser() {
     }
   };
 
+  const updateUser = async (data: Partial<User>) => {
+    const res = await fetch("/api/user", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error("Failed to update user");
+    const updated = await res.json() as User;
+    syncUserCache(updated);
+    await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    await queryClient.invalidateQueries({ queryKey: ["identity"] });
+    return updated;
+  };
+
   const resetOnboarding = async () => {
     try {
       const res = await fetch("/api/user/onboarding/reset", {
@@ -77,6 +90,7 @@ export function useUser() {
   return {
     user,
     isLoading,
+    updateUser,
     updateOnboarding,
     resetOnboarding,
     refetch,

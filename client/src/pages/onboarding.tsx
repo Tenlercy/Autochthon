@@ -4,7 +4,7 @@ import {
   CheckCircle2, ChevronRight, ChevronLeft, Sparkles, User, Target,
   Briefcase, Clock, ArrowRight, Zap
 } from "lucide-react";
-import { useUser } from "@/hooks/use-user";
+import { isOnboardingComplete, useUser } from "@/hooks/use-user";
 
 const steps = [
   {
@@ -75,7 +75,7 @@ const outputs = [
   "Recommended first sprint",
 ];
 
-type Page = "home" | "frontier" | "onboarding" | "agents" | "ideas" | "projects";
+type Page = "home" | "frontier" | "identity" | "onboarding" | "agents" | "ideas" | "projects" | "artifacts" | "reviews";
 
 function buildValuesFromUser(user: ReturnType<typeof useUser>["user"]): Record<string, string> {
   if (!user) return {};
@@ -113,7 +113,7 @@ export default function OnboardingPage({ onNavigate }: { onNavigate?: (page: Pag
     if (!user || hasHydratedFromUser.current) return;
 
     setValues(buildValuesFromUser(user));
-    setCompleted(user.onboarding_complete === "true");
+    setCompleted(isOnboardingComplete(user));
     setShouldAutoRedirect(false);
     hasHydratedFromUser.current = true;
   }, [user]);
@@ -149,8 +149,9 @@ export default function OnboardingPage({ onNavigate }: { onNavigate?: (page: Pag
       try {
         const updated = await updateOnboarding(payload);
         setValues(buildValuesFromUser(updated));
-        setCompleted(updated.onboarding_complete === "true");
-        setShouldAutoRedirect(updated.onboarding_complete === "true");
+        const completed = isOnboardingComplete(updated);
+        setCompleted(completed);
+        setShouldAutoRedirect(completed);
       } catch (error) {
         console.error("Failed to save onboarding:", error);
         setSaveError("Could not save your onboarding details. Please try again.");

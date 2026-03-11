@@ -12,7 +12,7 @@ export default function PersonalizationLoading({
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-[28px] border border-white/[0.08] bg-white/[0.03] p-6"
+      className="app-theme-panel rounded-[28px] border border-white/[0.08] bg-white/[0.03] p-6"
       style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05), 0 16px 48px rgba(0,0,0,0.35)" }}
     >
       <div className="flex items-start gap-4">

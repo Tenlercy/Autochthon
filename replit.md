@@ -1,4 +1,4 @@
-# Repetive People
+# Autochthon V1.0
 
 A human-centered AI potential amplifier for high-tech knowledge workers. The current implementation is a React SPA backed by an Express API that personalizes the workspace from onboarding data.
 
@@ -6,7 +6,7 @@ A human-centered AI potential amplifier for high-tech knowledge workers. The cur
 
 "Most people only see the job they entered with, not the adjacent territory their capabilities could unlock."
 
-Repetive People starts from the user's current role, maps adjacent frontier paths, turns those paths into ranked opportunities and sprints, and presents the system as one coordinated AI team.
+Autochthon V1.0 starts from the user's current role, maps adjacent frontier paths, turns those paths into ranked opportunities and sprints, and presents the system as one coordinated AI team.
 
 ## Current Architecture
 
